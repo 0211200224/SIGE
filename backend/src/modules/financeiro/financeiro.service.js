@@ -418,13 +418,21 @@ const listarContas = async (tenantId, { ano_lectivo, mes_referencia, taxa_id, cl
   // ano (mes_cobrado/mes_pago abaixo e que ficam especificos do filtro).
   if (mes_referencia) { where += ' AND EXISTS (SELECT 1 FROM cobrancas c3 WHERE c3.aluno_id = a.id AND c3.escola_id = ca.escola_id AND c3.mes_referencia = ?)'; params.push(mes_referencia) }
   if (taxa_id) { where += ' AND EXISTS (SELECT 1 FROM cobrancas c4 WHERE c4.aluno_id = a.id AND c4.escola_id = ca.escola_id AND c4.taxa_id = ?)'; params.push(taxa_id) }
+  // Com filtro de tipo, a situacao do aluno e os valores filtro_* contam so
+  // as cobrancas desse tipo (ex.: so Transporte), no mes filtrado ou no ano.
+  const taxaCond = taxa_id ? ' AND c.taxa_id = ?' : ''
+  const taxaP = taxa_id ? [taxa_id] : []
+  const periodoCond = mes_referencia ? ' AND c.mes_referencia = ?' : ' AND c.mes_referencia LIKE ?'
+  const periodoP = mes_referencia ? [mes_referencia] : [`${ano}%`]
   const r = await db.query(
     `SELECT ca.*,
             a.nome AS aluno_nome, a.numero_matricula, a.status AS aluno_status,
             cg.nome AS turma_nome, gl.nome AS classe_nome,
-            (SELECT COUNT(*) FROM cobrancas c WHERE c.aluno_id = a.id AND c.escola_id = ? AND c.status = 'vencido' AND c.mes_referencia LIKE ?) AS num_atrasadas,
-            (SELECT COUNT(*) FROM cobrancas c WHERE c.aluno_id = a.id AND c.escola_id = ? AND c.status = 'parcial' AND c.mes_referencia LIKE ?) AS num_parciais,
-            (SELECT COUNT(*) FROM cobrancas c WHERE c.aluno_id = a.id AND c.escola_id = ? AND c.status = 'pendente' AND c.mes_referencia LIKE ?) AS num_pendentes,
+            (SELECT COUNT(*) FROM cobrancas c WHERE c.aluno_id = a.id AND c.escola_id = ? AND c.status = 'vencido' AND c.mes_referencia LIKE ?${taxaCond}) AS num_atrasadas,
+            (SELECT COUNT(*) FROM cobrancas c WHERE c.aluno_id = a.id AND c.escola_id = ? AND c.status = 'parcial' AND c.mes_referencia LIKE ?${taxaCond}) AS num_parciais,
+            (SELECT COUNT(*) FROM cobrancas c WHERE c.aluno_id = a.id AND c.escola_id = ? AND c.status = 'pendente' AND c.mes_referencia LIKE ?${taxaCond}) AS num_pendentes,
+            (SELECT COALESCE(SUM(c.valor),0) FROM cobrancas c WHERE c.aluno_id = a.id AND c.escola_id = ? AND c.status <> 'cancelado'${periodoCond}${taxaCond}) AS filtro_cobrado,
+            (SELECT COALESCE(SUM(c.valor_pago),0) FROM cobrancas c WHERE c.aluno_id = a.id AND c.escola_id = ? AND c.status <> 'cancelado'${periodoCond}${taxaCond}) AS filtro_pago,
             -- Cobrado/pago especificos do mes filtrado (vazio/0 quando nao
             -- ha filtro de mes) -- para responder directamente a "quanto
             -- cobrou e pagou este aluno neste mes", sem depender do total
@@ -437,7 +445,38 @@ const listarContas = async (tenantId, { ano_lectivo, mes_referencia, taxa_id, cl
      LEFT JOIN grade_levels gl ON cg.grade_level_id = gl.id
      WHERE ${where}
      ORDER BY ca.saldo_devedor DESC, a.nome ASC`,
-    [tenantId, `${ano}%`, tenantId, `${ano}%`, tenantId, `${ano}%`, tenantId, mes_referencia || '', tenantId, mes_referencia || '', ...params]
+    [tenantId, `${ano}%`, ...taxaP, tenantId, `${ano}%`, ...taxaP, tenantId, `${ano}%`, ...taxaP,
+     tenantId, ...periodoP, ...taxaP, tenantId, ...periodoP, ...taxaP,
+     tenantId, mes_referencia || '', tenantId, mes_referencia || '', ...params]
+  )
+  return r.rows
+}
+
+// Quanto foi cobrado e quanto foi arrecadado por cada tipo de cobranca
+// (Mensalidade, Transporte, ...) no ano ou no mes filtrado -- a partir das
+// mesmas cobrancas usadas nas contas dos alunos.
+const resumoContasPorTipo = async (tenantId, { ano_lectivo, mes_referencia, class_group_id, grade_level_id } = {}) => {
+  await marcarCobrancasVencidas(tenantId)
+  const ano = ano_lectivo || String(new Date().getFullYear())
+  let where = "c.escola_id = ? AND c.status <> 'cancelado'"
+  const params = [tenantId]
+  if (mes_referencia) { where += ' AND c.mes_referencia = ?'; params.push(mes_referencia) }
+  else { where += ' AND c.mes_referencia LIKE ?'; params.push(`${ano}%`) }
+  if (class_group_id) { where += ' AND a.class_group_id = ?'; params.push(class_group_id) }
+  if (grade_level_id) { where += ' AND cg.grade_level_id = ?'; params.push(grade_level_id) }
+  const r = await db.query(
+    `SELECT c.taxa_id, COALESCE(t.nome, 'Sem tipo') AS taxa_nome,
+            COUNT(DISTINCT c.aluno_id) AS num_alunos,
+            COALESCE(SUM(c.valor),0) AS cobrado,
+            COALESCE(SUM(c.valor_pago),0) AS arrecadado
+     FROM cobrancas c
+     JOIN alunos a ON c.aluno_id = a.id
+     LEFT JOIN class_groups cg ON a.class_group_id = cg.id
+     LEFT JOIN taxas t ON c.taxa_id = t.id
+     WHERE ${where}
+     GROUP BY c.taxa_id, t.nome
+     ORDER BY cobrado DESC`,
+    params
   )
   return r.rows
 }
@@ -1065,7 +1104,7 @@ module.exports = {
   obterConfiguracaoIva, atualizarConfiguracaoIva, atualizarDiaVencimentoPadrao,
   listarTaxas, criarTaxa, atualizarTaxa, desactivarTaxa,
   listarCobrancas, criarCobranca, gerarCobrancasTurma, cancelarCobranca, aplicarMulta,
-  listarContas, obterContaAluno,
+  listarContas, resumoContasPorTipo, obterContaAluno,
   listarPagamentos, registarPagamento, moverParaAnalise, confirmarPagamento, rejeitarPagamento, anularPagamento,
   listarRecibos, obterRecibo,
   listarDividas,

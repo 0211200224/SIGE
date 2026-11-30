@@ -842,7 +842,7 @@ export default function FolhaDetalhe() {
               <tr>
                 <th className="text-left px-4 py-3 text-xs font-semibold text-on-surface-variant uppercase tracking-wide">Funcionário</th>
                 <th className="text-left px-4 py-3 text-xs font-semibold text-on-surface-variant uppercase tracking-wide">Conta / Número</th>
-                <th className="text-right px-4 py-3 text-xs font-semibold text-on-surface-variant uppercase tracking-wide">Valor/Dia × Dias</th>
+                <th className="text-right px-4 py-3 text-xs font-semibold text-on-surface-variant uppercase tracking-wide">Valor D/H × Qtd.</th>
                 <th className="text-right px-4 py-3 text-xs font-semibold text-on-surface-variant uppercase tracking-wide">Bruto Base</th>
                 <th className="text-right px-4 py-3 text-xs font-semibold text-on-surface-variant uppercase tracking-wide">
                   <span className="text-green-600">+ Adicionais</span>
@@ -905,7 +905,7 @@ export default function FolhaDetalhe() {
                         </td>
                         <td className="px-4 py-3 text-right font-mono text-xs text-on-surface-variant whitespace-nowrap">
                           {fmt(l.valor_dia)} × {parseFloat(l.dias_pagos) || 0}
-                          <p className="text-[10px] uppercase">{l.regime_salarial === 'mensal' ? 'mensal' : 'diário'}</p>
+                          <p className="text-[10px] uppercase">{l.regime_salarial === 'mensal' ? 'mensal' : l.regime_salarial === 'horario' ? 'por hora' : 'diário'}</p>
                         </td>
                         <td className="px-4 py-3 text-right font-mono text-on-surface">{fmt(l.valor_bruto)}</td>
                         <td className="px-4 py-3 text-right font-mono">

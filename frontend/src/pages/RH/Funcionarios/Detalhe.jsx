@@ -24,11 +24,13 @@ const ROLES_SISTEMA = [
 ]
 
 const TIPOS_CONTRATO = ['efectivo', 'termo_certo', 'termo_incerto', 'prestacao_servicos', 'estagio']
-// A escola paga por dia (ou salário mensal fixo) -- nunca por hora.
+// A escola paga por dia trabalhado, por hora trabalhada ou salário mensal fixo.
 const REGIMES_SALARIAIS = [
   { v: 'diario', l: 'Diário (valor por dia trabalhado)' },
+  { v: 'horario', l: 'Por hora (valor por hora trabalhada)' },
   { v: 'mensal', l: 'Mensal (salário fixo)' },
 ]
+const LABEL_VALOR = { mensal: 'Salário Mensal (MT) *', diario: 'Valor por Dia (MT) *', horario: 'Valor por Hora (MT) *' }
 const ESTADO_CONTRATO_CLS = {
   activo: 'bg-green-100 text-green-700',
   expirado: 'bg-orange-100 text-orange-700',
@@ -42,7 +44,7 @@ function ModalContrato({ funcionarioId, base, onClose, onSaved }) {
   const renovando = !!base
   const [form, setForm] = useState({
     tipo: base?.tipo || '', data_inicio: renovando ? new Date().toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
-    data_fim: '', regime_salarial: base?.regime_salarial === 'mensal' ? 'mensal' : 'diario', salario: base?.salario || '',
+    data_fim: '', regime_salarial: ['mensal', 'horario'].includes(base?.regime_salarial) ? base.regime_salarial : 'diario', salario: base?.salario || '',
     horas_semanais: base?.horas_semanais || '40', observacoes: '',
   })
   const [saving, setSaving] = useState(false)
@@ -100,7 +102,7 @@ function ModalContrato({ funcionarioId, base, onClose, onSaved }) {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={contratoLabelCls}>
-                {form.regime_salarial === 'mensal' ? 'Salário Mensal (MT) *' : 'Valor por Dia (MT) *'}
+                {LABEL_VALOR[form.regime_salarial] || LABEL_VALOR.mensal}
               </label>
               <input type="number" min="0" step="0.01" value={form.salario} onChange={e => set('salario', e.target.value)} className={contratoInputCls} />
             </div>

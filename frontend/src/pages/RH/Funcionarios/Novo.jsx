@@ -7,11 +7,13 @@ import { useVoltar } from '../../../hooks/useNavegacao'
 import { BANCOS_MZ, PORTAIS_EQUIPA, validarContaPagamento } from '../../../services/rhConstantes'
 
 const TIPOS_CONTRATO = ['efectivo', 'termo_certo', 'termo_incerto', 'prestacao_servicos', 'estagio']
-// A escola paga por dia (ou salário mensal fixo) -- nunca por hora.
+// A escola paga por dia trabalhado, por hora trabalhada ou salário mensal fixo.
 const REGIMES_SALARIAIS = [
   { v: 'diario', l: 'Diário (valor por dia trabalhado)' },
+  { v: 'horario', l: 'Por hora (valor por hora trabalhada)' },
   { v: 'mensal', l: 'Mensal (salário fixo)' },
 ]
+const LABEL_VALOR = { mensal: 'Salário Mensal (MT) *', diario: 'Valor por Dia (MT) *', horario: 'Valor por Hora (MT) *' }
 const ROLES = ['professor', 'secretaria', 'financeiro', 'rh', 'pedagogico', 'outro']
 const ROLES_SISTEMA = PORTAIS_EQUIPA.map(p => ({ value: p.v, label: p.l }))
 const GENEROS = [{ v: 'M', l: 'Masculino' }, { v: 'F', l: 'Feminino' }, { v: 'outro', l: 'Outro' }]
@@ -463,7 +465,7 @@ export default function FuncionarioNovo() {
               </div>
               <div>
                 <label className={labelCls}>
-                  {contrato.regime_salarial === 'mensal' ? 'Salário Mensal (MT) *' : 'Valor por Dia (MT) *'}
+                  {LABEL_VALOR[contrato.regime_salarial] || LABEL_VALOR.mensal}
                 </label>
                 <input type="number" min="0" step="0.01" value={contrato.salario} onChange={e => setContrato(c => ({ ...c, salario: e.target.value }))}
                   placeholder="0.00" className={inputCls} />
@@ -471,6 +473,11 @@ export default function FuncionarioNovo() {
                   <p className="text-[11px] text-on-surface-variant mt-1">
                     Na folha: valor por dia × dias úteis do mês − faltas injustificadas. O RH só ajusta as excepções.
                     {parseFloat(contrato.salario) > 0 && <> Com 22 dias úteis ≈ <b>{(parseFloat(contrato.salario) * 22).toLocaleString('pt-MZ', { minimumFractionDigits: 2 })} MT</b>/mês.</>}
+                  </p>
+                )}
+                {contrato.regime_salarial === 'horario' && (
+                  <p className="text-[11px] text-on-surface-variant mt-1">
+                    Na folha: valor por hora × horas trabalhadas no mês. O RH indica as horas de cada mês em "Ajustar" na folha salarial.
                   </p>
                 )}
               </div>

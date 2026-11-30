@@ -416,10 +416,9 @@ const obterContrato = async (tenantId, id) => {
 
 const REGIMES_SALARIAIS = ['mensal', 'diario', 'horario']
 
-// A escola paga por dia (ou salário mensal fixo), nunca por hora -- o regime
-// horário só continua a ser lido em contratos antigos, não é aceite em novos.
+// Regimes aceites: mensal fixo, por dia trabalhado ou por hora trabalhada.
 const garantirRegimeAceite = (regime) => {
-  if (regime === 'horario') throw erroValidacao('O regime por hora não é usado nesta escola — escolha Diário ou Mensal.')
+  if (regime && !REGIMES_SALARIAIS.includes(regime)) throw erroValidacao('Regime salarial inválido — escolha Mensal, Diário ou Por hora.')
 }
 
 const criarContrato = async (tenantId, dados) => {
@@ -761,8 +760,8 @@ const gerarFolha = async (tenantId, mes, ano, userId) => {
     // partem dos dias úteis do mês menos as faltas injustificadas registadas
     // -- o RH só ajusta as excepções (ex: entrou a meio do mês), em vez de
     // ter de escrever os dias de cada diarista um a um.
-    // Regime horário (legado, já não oferecido no registo): mantém-se a 0 e
-    // com aviso, porque as horas nunca são inferíveis.
+    // Regime horário: nasce a 0 horas e com aviso -- as horas nunca são
+    // inferíveis; o RH indica-as em "Ajustar" (horas x valor por hora).
     const ehVariavel = regime === 'diario' || regime === 'horario'
     const taxaUnitaria = ehVariavel ? (parseFloat(func.salario_contrato) || 0) : null
     const faltasInjust = parseFloat(faltasMap[func.id] || 0)

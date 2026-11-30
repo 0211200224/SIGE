@@ -35,6 +35,7 @@ router.patch('/cobrancas/:id/multa', ctrl.aplicarMulta)
 
 // Contas de Alunos
 router.get('/contas', ctrl.listarContas)
+router.get('/contas/resumo-tipos', ctrl.resumoContasPorTipo)
 router.get('/contas/aluno/:alunoId', ctrl.obterContaAluno)
 
 // Pagamentos

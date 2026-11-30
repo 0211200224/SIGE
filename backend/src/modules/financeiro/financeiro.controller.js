@@ -21,6 +21,7 @@ module.exports = {
   aplicarMulta:        h(async (req, res) => res.json(await svc.aplicarMulta(tid(req), req.user.id, req.params.id, req.body.multa_valor, req.body.motivo))),
 
   listarContas:        h(async (req, res) => res.json(await svc.listarContas(tid(req), req.query))),
+  resumoContasPorTipo: h(async (req, res) => res.json(await svc.resumoContasPorTipo(tid(req), req.query))),
   obterContaAluno:     h(async (req, res) => res.json(await svc.obterContaAluno(tid(req), req.params.alunoId, req.query))),
 
   listarPagamentos:    h(async (req, res) => res.json(await svc.listarPagamentos(tid(req), req.query))),
