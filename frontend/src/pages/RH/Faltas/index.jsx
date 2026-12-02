@@ -4,6 +4,7 @@ import { api } from '../../../services/api'
 import { useToast } from '../../../contexts/ToastContext'
 import { useConfirm } from '../../../contexts/ConfirmContext'
 import PageHeader from '../../../components/ui/PageHeader'
+import { usePrevistoFalta, CampoHorasFalta } from '../cargaHoraria'
 
 const TIPOS = [
   { v: 'injustificada', l: 'Falta Injustificada', badge: 'bg-red-100 text-red-700' },
@@ -22,6 +23,7 @@ function Modal({ onClose, onSaved, funcionarios, prefFuncionarioId }) {
     funcionario_id: prefFuncionarioId || '',
     data: new Date().toISOString().slice(0, 10),
     dias: 1,
+    horas: '',
     tipo: 'injustificada',
     observacoes: '',
   })
@@ -29,13 +31,16 @@ function Modal({ onClose, onSaved, funcionarios, prefFuncionarioId }) {
   const [error, setError] = useState('')
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
+  const previsto = usePrevistoFalta(form.funcionario_id, form.data)
+  const porHora = previsto?.regime_salarial === 'horario'
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!form.funcionario_id || !form.data) { setError('Seleccione o funcionário e a data.'); return }
     setLoading(true)
     try {
-      await api.post('/rh/faltas', form)
+      const { horas, ...resto } = form
+      await api.post('/rh/faltas', porHora ? { ...resto, dias: 1, horas: horas === '' ? undefined : horas } : resto)
       toast.success('Falta registada com sucesso.')
       onSaved()
     } catch (err) {
@@ -69,12 +74,17 @@ function Modal({ onClose, onSaved, funcionarios, prefFuncionarioId }) {
               <label className="block text-xs font-semibold text-on-surface-variant mb-1 uppercase tracking-wide">Data *</label>
               <input type="date" value={form.data} onChange={e => set('data', e.target.value)} className={inputCls} required />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-on-surface-variant mb-1 uppercase tracking-wide">Nº de Dias</label>
-              <input type="number" min="1" max="31" value={form.dias}
-                onChange={e => set('dias', Number(e.target.value))} className={inputCls} />
-            </div>
+            {!porHora && (
+              <div>
+                <label className="block text-xs font-semibold text-on-surface-variant mb-1 uppercase tracking-wide">Nº de Dias</label>
+                <input type="number" min="1" max="31" value={form.dias}
+                  onChange={e => set('dias', Number(e.target.value))} className={inputCls} />
+              </div>
+            )}
           </div>
+
+          <CampoHorasFalta previsto={previsto} value={form.horas} onChange={v => set('horas', v)} inputCls={inputCls}
+            labelCls="block text-xs font-semibold text-on-surface-variant mb-1 uppercase tracking-wide" />
 
           <div>
             <label className="block text-xs font-semibold text-on-surface-variant mb-1 uppercase tracking-wide">Tipo *</label>
@@ -236,7 +246,7 @@ export default function Faltas() {
               <tr>
                 <th className="text-left px-4 py-3 font-semibold text-on-surface-variant text-xs uppercase tracking-wide">Funcionário</th>
                 <th className="text-left px-4 py-3 font-semibold text-on-surface-variant text-xs uppercase tracking-wide">Data</th>
-                <th className="text-center px-4 py-3 font-semibold text-on-surface-variant text-xs uppercase tracking-wide">Dias</th>
+                <th className="text-center px-4 py-3 font-semibold text-on-surface-variant text-xs uppercase tracking-wide">Dias / Horas</th>
                 <th className="text-left px-4 py-3 font-semibold text-on-surface-variant text-xs uppercase tracking-wide">Tipo</th>
                 <th className="text-left px-4 py-3 font-semibold text-on-surface-variant text-xs uppercase tracking-wide">Observações</th>
                 <th className="px-4 py-3"></th>
@@ -248,7 +258,7 @@ export default function Faltas() {
                   <td className="px-4 py-3 font-medium text-on-surface">{fa.funcionario_nome}</td>
                   <td className="px-4 py-3 text-on-surface-variant">{fa.data?.slice(0, 10)}</td>
                   <td className="px-4 py-3 text-center">
-                    <span className="font-semibold text-on-surface">{fa.dias || 1}</span>
+                    <span className="font-semibold text-on-surface">{fa.horas !== null && fa.horas !== undefined ? `${Number(fa.horas)} h` : (fa.dias || 1)}</span>
                   </td>
                   <td className="px-4 py-3">
                     <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${TIPO_MAP[fa.tipo]?.badge || 'bg-gray-100 text-gray-600'}`}>

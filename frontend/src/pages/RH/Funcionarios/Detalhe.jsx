@@ -23,6 +23,8 @@ const ROLES_SISTEMA = [
   { value: 'pedagogico', label: 'Pedagógico' },
 ]
 
+import { CargaHorariaInput, lerHorario, totalSemana, usePrevistoFalta, CampoHorasFalta } from '../cargaHoraria'
+
 const TIPOS_CONTRATO = ['efectivo', 'termo_certo', 'termo_incerto', 'prestacao_servicos', 'estagio']
 // A escola paga por dia trabalhado, por hora trabalhada ou salário mensal fixo.
 const REGIMES_SALARIAIS = [
@@ -46,6 +48,7 @@ function ModalContrato({ funcionarioId, base, onClose, onSaved }) {
     tipo: base?.tipo || '', data_inicio: renovando ? new Date().toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
     data_fim: '', regime_salarial: ['mensal', 'horario'].includes(base?.regime_salarial) ? base.regime_salarial : 'diario', salario: base?.salario || '',
     horas_semanais: base?.horas_semanais || '40', observacoes: '',
+    horario_semanal: lerHorario(base?.horario_semanal),
   })
   const [saving, setSaving] = useState(false)
   const [erro, setErro] = useState('')
@@ -57,6 +60,7 @@ function ModalContrato({ funcionarioId, base, onClose, onSaved }) {
     if (!form.tipo) return setErro('Seleccione o tipo de contrato.')
     if (!form.data_inicio) return setErro('A data de início é obrigatória.')
     if (!form.salario) return setErro('O salário é obrigatório.')
+    if (form.regime_salarial === 'horario' && totalSemana(form.horario_semanal) <= 0) return setErro('Indique as horas previstas em cada dia da semana.')
     setSaving(true)
     setErro('')
     try {
@@ -113,6 +117,10 @@ function ModalContrato({ funcionarioId, base, onClose, onSaved }) {
               </div>
             )}
           </div>
+          {form.regime_salarial === 'horario' && (
+            <CargaHorariaInput value={form.horario_semanal} onChange={v => set('horario_semanal', v)} valorHora={form.salario}
+              labelCls={contratoLabelCls} inputCls={contratoInputCls} />
+          )}
           <div>
             <label className={contratoLabelCls}>Observações</label>
             <textarea rows={2} value={form.observacoes} onChange={e => set('observacoes', e.target.value)} placeholder="Opcional"
@@ -319,18 +327,20 @@ function ModalCriarAcesso({ funcionario, onClose, onSaved }) {
 }
 
 function ModalFalta({ funcionarioId, funcionarioNome, onClose, onSaved }) {
-  const [form, setForm] = useState({ data: new Date().toISOString().slice(0, 10), tipo: 'injustificada', observacoes: '' })
+  const [form, setForm] = useState({ data: new Date().toISOString().slice(0, 10), tipo: 'injustificada', observacoes: '', horas: '' })
   const [saving, setSaving] = useState(false)
   const [erro, setErro] = useState('')
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
+  const previsto = usePrevistoFalta(funcionarioId, form.data)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     setSaving(true)
     setErro('')
     try {
-      await api.post('/rh/faltas', { funcionario_id: funcionarioId, ...form })
+      const { horas, ...resto } = form
+      await api.post('/rh/faltas', { funcionario_id: funcionarioId, ...resto, ...(previsto?.regime_salarial === 'horario' && horas !== '' ? { horas } : {}) })
       onSaved()
       onClose()
     } catch (err) { setErro(err.message) } finally { setSaving(false) }
@@ -351,6 +361,9 @@ function ModalFalta({ funcionarioId, funcionarioNome, onClose, onSaved }) {
             <input type="date" required value={form.data} onChange={e => set('data', e.target.value)}
               className="w-full px-3 py-2.5 rounded-xl border border-outline-variant text-sm focus:border-primary outline-none" />
           </div>
+          <CampoHorasFalta previsto={previsto} value={form.horas} onChange={v => set('horas', v)}
+            labelCls="block text-xs font-semibold text-on-surface-variant mb-1 uppercase tracking-wide"
+            inputCls="w-full px-3 py-2.5 rounded-xl border border-outline-variant text-sm focus:border-primary outline-none bg-white" />
           <div>
             <label className="block text-xs font-semibold text-on-surface-variant mb-1 uppercase tracking-wide">Tipo</label>
             <select value={form.tipo} onChange={e => set('tipo', e.target.value)}

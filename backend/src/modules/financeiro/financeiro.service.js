@@ -452,35 +452,6 @@ const listarContas = async (tenantId, { ano_lectivo, mes_referencia, taxa_id, cl
   return r.rows
 }
 
-// Quanto foi cobrado e quanto foi arrecadado por cada tipo de cobranca
-// (Mensalidade, Transporte, ...) no ano ou no mes filtrado -- a partir das
-// mesmas cobrancas usadas nas contas dos alunos.
-const resumoContasPorTipo = async (tenantId, { ano_lectivo, mes_referencia, class_group_id, grade_level_id } = {}) => {
-  await marcarCobrancasVencidas(tenantId)
-  const ano = ano_lectivo || String(new Date().getFullYear())
-  let where = "c.escola_id = ? AND c.status <> 'cancelado'"
-  const params = [tenantId]
-  if (mes_referencia) { where += ' AND c.mes_referencia = ?'; params.push(mes_referencia) }
-  else { where += ' AND c.mes_referencia LIKE ?'; params.push(`${ano}%`) }
-  if (class_group_id) { where += ' AND a.class_group_id = ?'; params.push(class_group_id) }
-  if (grade_level_id) { where += ' AND cg.grade_level_id = ?'; params.push(grade_level_id) }
-  const r = await db.query(
-    `SELECT c.taxa_id, COALESCE(t.nome, 'Sem tipo') AS taxa_nome,
-            COUNT(DISTINCT c.aluno_id) AS num_alunos,
-            COALESCE(SUM(c.valor),0) AS cobrado,
-            COALESCE(SUM(c.valor_pago),0) AS arrecadado
-     FROM cobrancas c
-     JOIN alunos a ON c.aluno_id = a.id
-     LEFT JOIN class_groups cg ON a.class_group_id = cg.id
-     LEFT JOIN taxas t ON c.taxa_id = t.id
-     WHERE ${where}
-     GROUP BY c.taxa_id, t.nome
-     ORDER BY cobrado DESC`,
-    params
-  )
-  return r.rows
-}
-
 const obterContaAluno = async (tenantId, alunoId, { ano_lectivo } = {}) => {
   await marcarCobrancasVencidas(tenantId)
   const ano = ano_lectivo || String(new Date().getFullYear())
@@ -1104,7 +1075,7 @@ module.exports = {
   obterConfiguracaoIva, atualizarConfiguracaoIva, atualizarDiaVencimentoPadrao,
   listarTaxas, criarTaxa, atualizarTaxa, desactivarTaxa,
   listarCobrancas, criarCobranca, gerarCobrancasTurma, cancelarCobranca, aplicarMulta,
-  listarContas, resumoContasPorTipo, obterContaAluno,
+  listarContas, obterContaAluno,
   listarPagamentos, registarPagamento, moverParaAnalise, confirmarPagamento, rejeitarPagamento, anularPagamento,
   listarRecibos, obterRecibo,
   listarDividas,

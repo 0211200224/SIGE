@@ -62,6 +62,7 @@ exports.atualizarEstadoFerias = wrap(req => rh.atualizarEstadoFerias(req.tenantI
 // Faltas
 exports.listarFaltas = wrap(req => rh.listarFaltas(req.tenantId, req.query))
 exports.criarFalta = wrap(req => rh.criarFalta(req.tenantId, req.body), true)
+exports.previstoFalta = wrap(req => rh.previstoFalta(req.tenantId, req.query))
 exports.eliminarFalta = wrap(req => rh.eliminarFalta(req.tenantId, req.params.id))
 
 // Folha de Pagamento

@@ -113,23 +113,19 @@ export default function ContasAlunos() {
   const [filtroMes, setFiltroMes] = useState('')
   const [filtroTaxa, setFiltroTaxa] = useState('')
   const [expandido, setExpandido] = useState(null)
-  const [resumoTipos, setResumoTipos] = useState([])
 
   const load = () => {
     setLoading(true)
     const p = new URLSearchParams()
     if (ano) p.set('ano_lectivo', ano)
     if (filtroMes) p.set('mes_referencia', filtroMes)
-    const pr = new URLSearchParams(p)
     if (filtroTaxa) p.set('taxa_id', filtroTaxa)
     Promise.all([
       api.get(`/financeiro/contas?${p}`).catch(() => []),
       api.get('/financeiro/taxas').catch(() => []),
-      api.get(`/financeiro/contas/resumo-tipos?${pr}`).catch(() => []),
-    ]).then(([c, t, rt]) => {
+    ]).then(([c, t]) => {
       setContas(Array.isArray(c) ? c : [])
       setTaxas(Array.isArray(t) ? t : [])
-      setResumoTipos(Array.isArray(rt) ? rt : [])
     }).finally(() => setLoading(false))
   }
   useEffect(() => { load() }, [ano, filtroMes, filtroTaxa])
@@ -191,7 +187,7 @@ export default function ContasAlunos() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-4">
           {[
             { label: `Total Cobrado ${sufixo}`, value: fmt(totais.cobrado), cls: 'text-blue-700 bg-blue-50' },
-            { label: `Total Arrecadado ${sufixo}`, value: fmt(totais.pago), cls: 'text-green-700 bg-green-50' },
+            { label: `Total Pago ${sufixo}`, value: fmt(totais.pago), cls: 'text-green-700 bg-green-50' },
             { label: `Em Dívida ${sufixo}`, value: fmt(totais.divida), cls: 'text-red-600 bg-red-50' },
           ].map(s => (
             <div key={s.label} className={`rounded-xl border border-outline-variant p-4 text-center ${s.cls}`}>
@@ -199,37 +195,6 @@ export default function ContasAlunos() {
               <p className="text-xs font-medium mt-0.5 opacity-80">{s.label}</p>
             </div>
           ))}
-        </div>
-      )}
-
-      {/* Cobrado vs arrecadado por tipo de cobrança -- clicar filtra por esse tipo */}
-      {!loading && resumoTipos.length > 0 && (
-        <div className="bg-white rounded-xl border border-outline-variant shadow-sm mb-5 overflow-hidden">
-          <div className="px-4 py-2.5 border-b border-outline-variant bg-surface-container-low flex items-center justify-between">
-            <p className="text-xs font-bold uppercase text-on-surface-variant">Por tipo de cobrança {filtroMes ? `— ${filtroMes}` : `— ${ano || 'ano'}`}</p>
-            <p className="text-[11px] text-on-surface-variant">Clique num tipo para filtrar</p>
-          </div>
-          <div className="divide-y divide-outline-variant/60">
-            {resumoTipos.map(r => {
-              const cob = Number(r.cobrado || 0), arr = Number(r.arrecadado || 0)
-              const pct = cob > 0 ? Math.min(100, Math.round((arr / cob) * 100)) : 0
-              const activo = r.taxa_id && String(r.taxa_id) === String(filtroTaxa)
-              return (
-                <button key={r.taxa_id || 'sem'} disabled={!r.taxa_id}
-                  onClick={() => setFiltroTaxa(f => String(f) === String(r.taxa_id) ? '' : String(r.taxa_id))}
-                  className={`w-full grid grid-cols-2 sm:grid-cols-5 gap-2 items-center px-4 py-2.5 text-left text-sm transition-colors ${activo ? 'bg-primary/10' : 'hover:bg-surface-container-low'}`}>
-                  <span className="font-semibold col-span-2 sm:col-span-1">{r.taxa_nome}<span className="block text-[11px] font-normal text-on-surface-variant">{r.num_alunos} aluno(s)</span></span>
-                  <span className="text-blue-700"><span className="block text-[10px] uppercase text-on-surface-variant">Cobrado</span>{fmt(cob)}</span>
-                  <span className="text-green-700 font-semibold"><span className="block text-[10px] uppercase text-on-surface-variant font-normal">Arrecadado</span>{fmt(arr)}</span>
-                  <span className="text-red-600"><span className="block text-[10px] uppercase text-on-surface-variant">Em dívida</span>{fmt(cob - arr)}</span>
-                  <span className="flex items-center gap-2">
-                    <span className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden"><span className="block h-full bg-green-500 rounded-full" style={{ width: `${pct}%` }} /></span>
-                    <span className="text-xs font-semibold w-9 text-right">{pct}%</span>
-                  </span>
-                </button>
-              )
-            })}
-          </div>
         </div>
       )}
 
@@ -281,7 +246,7 @@ export default function ContasAlunos() {
       </div>
       {filtroValores && (
         <p className="text-xs text-on-surface-variant -mt-3 mb-4">
-          A mostrar apenas alunos com cobrança{taxaSel ? ` de ${taxaSel.nome}` : ''}{filtroMes ? ` em ${filtroMes}` : ''}. Os valores de Cobrado/Arrecadado/Dívida acima e na tabela referem-se só a {taxaSel ? 'esse tipo' : 'esse mês'}{taxaSel && filtroMes ? ' nesse mês' : ''}.
+          A mostrar apenas alunos com cobrança{taxaSel ? ` de ${taxaSel.nome}` : ''}{filtroMes ? ` em ${filtroMes}` : ''}. Os valores de Cobrado/Pago/Dívida acima e na tabela referem-se só a {taxaSel ? 'esse tipo' : 'esse mês'}{taxaSel && filtroMes ? ' nesse mês' : ''}.
         </p>
       )}
 
@@ -299,7 +264,7 @@ export default function ContasAlunos() {
                 <ThOrdenavel ord={ord} chave="aluno" className="px-4 py-3 text-xs font-semibold text-on-surface-variant">Aluno</ThOrdenavel>
                 <ThOrdenavel ord={ord} chave="turma" className="px-4 py-3 text-xs font-semibold text-on-surface-variant">Turma</ThOrdenavel>
                 <ThOrdenavel ord={ord} chave="cobrado" align="right" className="px-4 py-3 text-xs font-semibold text-on-surface-variant">{filtroValores ? 'Cobrado (filtro)' : 'Cobrado (ano)'}</ThOrdenavel>
-                <ThOrdenavel ord={ord} chave="pago" align="right" className="px-4 py-3 text-xs font-semibold text-on-surface-variant">{filtroValores ? 'Arrecadado (filtro)' : 'Pago (ano)'}</ThOrdenavel>
+                <ThOrdenavel ord={ord} chave="pago" align="right" className="px-4 py-3 text-xs font-semibold text-on-surface-variant">{filtroValores ? 'Pago (filtro)' : 'Pago (ano)'}</ThOrdenavel>
                 <ThOrdenavel ord={ord} chave="divida" align="right" className="px-4 py-3 text-xs font-semibold text-on-surface-variant">Em Dívida</ThOrdenavel>
                 <ThOrdenavel ord={ord} chave="pct" className="px-4 py-3 text-xs font-semibold text-on-surface-variant">% Pago</ThOrdenavel>
                 <ThOrdenavel ord={ord} chave="situacao" align="center" className="px-4 py-3 text-xs font-semibold text-on-surface-variant">Situação</ThOrdenavel>

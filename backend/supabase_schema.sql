@@ -1007,3 +1007,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_utilizador_portais_codigo ON utilizador_por
 -- Onde o codigo nao provava um CHECK/ENUM explicito (ex: contratos.tipo,
 -- ferias.estado), optou-se por VARCHAR livre em vez de inventar uma lista de
 -- valores. Reveja o ficheiro antes de aplicar em producao.
+
+-- Contratos por hora: carga horaria prevista por dia da semana
+-- ({"1":4,...,"7":0}, 1 = segunda) e faltas em horas.
+ALTER TABLE contratos ADD COLUMN IF NOT EXISTS horario_semanal JSONB;
+ALTER TABLE faltas_rh ADD COLUMN IF NOT EXISTS horas NUMERIC(6,2);

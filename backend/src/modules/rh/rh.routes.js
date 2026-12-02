@@ -55,6 +55,7 @@ router.patch('/ferias/:id/estado', c.atualizarEstadoFerias)
 
 // Faltas
 router.get('/faltas', c.listarFaltas)
+router.get('/faltas/previsto', c.previstoFalta)
 router.post('/faltas', c.criarFalta)
 router.delete('/faltas/:id', c.eliminarFalta)
 

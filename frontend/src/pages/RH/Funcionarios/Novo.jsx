@@ -6,6 +6,8 @@ import PageHeader from '../../../components/ui/PageHeader'
 import { useVoltar } from '../../../hooks/useNavegacao'
 import { BANCOS_MZ, PORTAIS_EQUIPA, validarContaPagamento } from '../../../services/rhConstantes'
 
+import { CargaHorariaInput, HORARIO_VAZIO, totalSemana } from '../cargaHoraria'
+
 const TIPOS_CONTRATO = ['efectivo', 'termo_certo', 'termo_incerto', 'prestacao_servicos', 'estagio']
 // A escola paga por dia trabalhado, por hora trabalhada ou salário mensal fixo.
 const REGIMES_SALARIAIS = [
@@ -81,7 +83,7 @@ export default function FuncionarioNovo() {
 
   const [contrato, setContrato] = useState({
     tipo: '', data_inicio: new Date().toISOString().slice(0, 10), data_fim: '',
-    regime_salarial: 'diario', salario: '', horas_semanais: '40', observacoes: '',
+    regime_salarial: 'diario', salario: '', horas_semanais: '40', observacoes: '', horario_semanal: { ...HORARIO_VAZIO },
   })
 
   const [acessoRole, setAcessoRole] = useState('')
@@ -137,6 +139,7 @@ export default function FuncionarioNovo() {
     if (!contrato.tipo) { setError('Seleccione o tipo de contrato.'); return }
     if (!contrato.data_inicio) { setError('A data de início é obrigatória.'); return }
     if (!contrato.salario) { setError('O salário é obrigatório.'); return }
+    if (contrato.regime_salarial === 'horario' && totalSemana(contrato.horario_semanal) <= 0) { setError('Indique as horas previstas em cada dia da semana.'); return }
     setLoading(true)
     setError('')
     try {
@@ -475,12 +478,13 @@ export default function FuncionarioNovo() {
                     {parseFloat(contrato.salario) > 0 && <> Com 22 dias úteis ≈ <b>{(parseFloat(contrato.salario) * 22).toLocaleString('pt-MZ', { minimumFractionDigits: 2 })} MT</b>/mês.</>}
                   </p>
                 )}
-                {contrato.regime_salarial === 'horario' && (
-                  <p className="text-[11px] text-on-surface-variant mt-1">
-                    Na folha: valor por hora × horas trabalhadas no mês. O RH indica as horas de cada mês em "Ajustar" na folha salarial.
-                  </p>
-                )}
               </div>
+              {contrato.regime_salarial === 'horario' && (
+                <div className="sm:col-span-2">
+                  <CargaHorariaInput value={contrato.horario_semanal} onChange={v => setContrato(c => ({ ...c, horario_semanal: v }))}
+                    valorHora={contrato.salario} labelCls={labelCls} inputCls={inputCls} />
+                </div>
+              )}
               {contrato.regime_salarial === 'mensal' && (
                 <div>
                   <label className={labelCls}>Horas Semanais</label>
