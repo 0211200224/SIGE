@@ -422,15 +422,21 @@ const listarContas = async (tenantId, { ano_lectivo, mes_referencia, taxa_id, cl
   // as cobrancas desse tipo (ex.: so Transporte), no mes filtrado ou no ano.
   const taxaCond = taxa_id ? ' AND c.taxa_id = ?' : ''
   const taxaP = taxa_id ? [taxa_id] : []
-  const periodoCond = mes_referencia ? ' AND c.mes_referencia = ?' : ' AND c.mes_referencia LIKE ?'
+  // Cobrancas sem mes de referencia (taxas avulsas: transporte, AT, provas,
+  // fardamento... -- incluindo as importadas dos backups) contam no ano da
+  // data de vencimento ou, sem ela, da data de criacao. Sem isto ficavam
+  // fora do ano e o filtro por tipo dava 0,00 em tudo menos mensalidades.
+  const ANO_COBR = "COALESCE(c.mes_referencia, to_char(COALESCE(c.data_vencimento, c.criado_em), 'YYYY-MM'))"
+  const MES_COBR = "COALESCE(c.mes_referencia, to_char(c.data_vencimento, 'YYYY-MM'))"
+  const periodoCond = mes_referencia ? ` AND ${MES_COBR} = ?` : ` AND ${ANO_COBR} LIKE ?`
   const periodoP = mes_referencia ? [mes_referencia] : [`${ano}%`]
   const r = await db.query(
     `SELECT ca.*,
             a.nome AS aluno_nome, a.numero_matricula, a.status AS aluno_status,
             cg.nome AS turma_nome, gl.nome AS classe_nome,
-            (SELECT COUNT(*) FROM cobrancas c WHERE c.aluno_id = a.id AND c.escola_id = ? AND c.status = 'vencido' AND c.mes_referencia LIKE ?${taxaCond}) AS num_atrasadas,
-            (SELECT COUNT(*) FROM cobrancas c WHERE c.aluno_id = a.id AND c.escola_id = ? AND c.status = 'parcial' AND c.mes_referencia LIKE ?${taxaCond}) AS num_parciais,
-            (SELECT COUNT(*) FROM cobrancas c WHERE c.aluno_id = a.id AND c.escola_id = ? AND c.status = 'pendente' AND c.mes_referencia LIKE ?${taxaCond}) AS num_pendentes,
+            (SELECT COUNT(*) FROM cobrancas c WHERE c.aluno_id = a.id AND c.escola_id = ? AND c.status = 'vencido' AND ${ANO_COBR} LIKE ?${taxaCond}) AS num_atrasadas,
+            (SELECT COUNT(*) FROM cobrancas c WHERE c.aluno_id = a.id AND c.escola_id = ? AND c.status = 'parcial' AND ${ANO_COBR} LIKE ?${taxaCond}) AS num_parciais,
+            (SELECT COUNT(*) FROM cobrancas c WHERE c.aluno_id = a.id AND c.escola_id = ? AND c.status = 'pendente' AND ${ANO_COBR} LIKE ?${taxaCond}) AS num_pendentes,
             (SELECT COALESCE(SUM(c.valor),0) FROM cobrancas c WHERE c.aluno_id = a.id AND c.escola_id = ? AND c.status <> 'cancelado'${periodoCond}${taxaCond}) AS filtro_cobrado,
             (SELECT COALESCE(SUM(c.valor_pago),0) FROM cobrancas c WHERE c.aluno_id = a.id AND c.escola_id = ? AND c.status <> 'cancelado'${periodoCond}${taxaCond}) AS filtro_pago,
             -- Cobrado/pago especificos do mes filtrado (vazio/0 quando nao
