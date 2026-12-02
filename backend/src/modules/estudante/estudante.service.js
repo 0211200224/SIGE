@@ -152,4 +152,41 @@ const boletim = async (userId, tenantId) => {
   return { perfil: p, disciplinas }
 }
 
-module.exports = { perfil, notas, presencas, financeiro, boletim, obterRecibo }
+// Ficha de desempenho do aluno: notas, frequencia mes a mes e pareceres dos
+// professores (frases pre-definidas). As analises (medias, tendencias,
+// pontos fortes) sao calculadas no frontend a partir destes dados.
+const desempenho = async (userId, tenantId) => {
+  const alunoId = await getAlunoId(userId)
+  const [p, listaNotas, freq, pareceres] = await Promise.all([
+    perfil(userId, tenantId),
+    notas(userId, tenantId),
+    db.query(
+      `SELECT EXTRACT(MONTH FROM data)::int AS mes_num, EXTRACT(YEAR FROM data)::int AS ano,
+              COUNT(*)::int AS aulas,
+              COUNT(*) FILTER (WHERE presente = 0 AND COALESCE(justificada, 0) = 0)::int AS faltas_inj,
+              COUNT(*) FILTER (WHERE presente = 0 AND COALESCE(justificada, 0) = 1)::int AS faltas_just
+       FROM presencas WHERE escola_id = ? AND aluno_id = ?
+       GROUP BY 1, 2 ORDER BY 2, 1`,
+      [tenantId, alunoId]
+    ),
+    db.query(
+      `SELECT disciplina_id, trimestre, professor_nome AS professor, frases,
+              TO_CHAR(COALESCE(atualizado_em, criado_em), 'YYYY-MM-DD') AS data
+       FROM pareceres_aluno WHERE escola_id = ? AND aluno_id = ?`,
+      [tenantId, alunoId]
+    ).catch(() => ({ rows: [] })), // tabela ainda nao migrada: sem pareceres
+  ])
+  const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
+  return {
+    aluno: p && {
+      nome: p.nome, numero: p.numero_matricula, classe: p.classe, turma: p.turma_nome,
+      ano: p.ano_lectivo, escola: p.escola_nome, foto: p.foto || null,
+    },
+    notas: listaNotas,
+    frequencia: freq.rows.map(m => ({ mes: MESES[m.mes_num - 1], ano: m.ano, aulas: m.aulas, faltas_inj: m.faltas_inj, faltas_just: m.faltas_just })),
+    pareceres: pareceres.rows.map(r => ({ ...r, frases: Array.isArray(r.frases) ? r.frases : JSON.parse(r.frases || '[]') })),
+    historico: [], // anos anteriores: ainda sem dados de notas por ano lectivo
+  }
+}
+
+module.exports = { perfil, notas, presencas, financeiro, boletim, obterRecibo, desempenho }

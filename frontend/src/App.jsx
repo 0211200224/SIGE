@@ -115,6 +115,7 @@ import EstudanteNotas from './pages/Estudante/Notas/index'
 import EstudantePresencas from './pages/Estudante/Presencas/index'
 import EstudanteFinanceiro from './pages/Estudante/Financeiro/index'
 import EstudanteBoletim from './pages/Estudante/Boletim/index'
+import EstudanteDesempenho from './pages/Estudante/Desempenho/index'
 import EstudanteReciboImprimir from './pages/Estudante/Recibos/Imprimir'
 
 import RelatoriosLayout from './pages/Relatorios/RelatoriosLayout'
@@ -296,6 +297,7 @@ export default function App() {
             <Route path="/estudante" element={<EstudanteLayout />}>
               <Route index element={<EstudantePortal />} />
               <Route path="perfil" element={<EstudantePerfil />} />
+              <Route path="desempenho" element={<EstudanteDesempenho />} />
               <Route path="notas" element={<EstudanteNotas />} />
               <Route path="presencas" element={<EstudantePresencas />} />
               <Route path="financeiro" element={<EstudanteFinanceiro />} />

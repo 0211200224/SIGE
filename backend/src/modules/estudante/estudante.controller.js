@@ -42,4 +42,11 @@ const obterRecibo = async (req, res, next) => {
   } catch (e) { next(e) }
 }
 
-module.exports = { perfil, notas, presencas, financeiro, boletim, obterRecibo }
+const desempenho = async (req, res, next) => {
+  try {
+    const data = await svc.desempenho(req.user.id, req.user.tenant_id)
+    res.json({ data })
+  } catch (e) { next(e) }
+}
+
+module.exports = { perfil, notas, presencas, financeiro, boletim, obterRecibo, desempenho }
