@@ -1,23 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar,
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, BarChart, Bar, ReferenceLine, AreaChart, Area,
+  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, BarChart, Bar, ReferenceLine,
 } from 'recharts'
 import { MOCK_DESEMPENHO } from './mock'
 import { api } from '../../../services/api'
 import EmptyState from '../../../components/ui/EmptyState'
 import { analisar, COR, corTendencia, corNotaHex } from './analise'
-import { CATEGORIA_POR_ID } from '../../../utils/frasesAvaliacao'
 
 // ── Pequenos blocos reutilizáveis ───────────────────────────────────────────
 const fmtPct = (v) => (v === null || v === undefined ? '—' : `${v > 0 ? '+' : ''}${v}%`)
 const iniciais = (nome = '') => nome.split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase()
 const ICONE_TEND = { sobe: 'arrow_upward', desce: 'arrow_downward', estavel: 'trending_flat', novo: 'fiber_new' }
-const TOM = {
-  positivo: 'bg-green-50 text-green-700 border-green-200',
-  atencao: 'bg-amber-50 text-amber-800 border-amber-200',
-  neutro: 'bg-slate-50 text-slate-600 border-slate-200',
-}
 const TOM_ICON = { positivo: 'check_circle', atencao: 'error', neutro: 'info' }
 
 function Cartao({ className = '', children }) {
@@ -291,65 +285,24 @@ function Ficha({ dados }) {
         </div>
       </Cartao>
 
-      {/* ═══ PONTOS FORTES / A MELHORAR ═══ */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <Cartao className="border-green-200" >
+      {/* ═══ PONTOS FORTES ═══ */}
+      {A.fortes.length > 0 && (
+        <Cartao className="border-green-200">
           <Titulo icon="emoji_events" titulo="Pontos fortes" sub="Onde o aluno se destaca" />
-          <div className="space-y-2.5">
-            {A.fortes.length === 0 && <p className="text-sm text-on-surface-variant">Ainda sem disciplinas acima de 14 valores.</p>}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {A.fortes.map((d, i) => (
               <div key={d.id} className="flex items-center gap-3 rounded-xl bg-green-50 border border-green-100 p-3">
-                <span className="w-8 h-8 rounded-full bg-green-600 text-white font-black text-sm flex items-center justify-center">{i + 1}</span>
+                <span className="w-8 h-8 rounded-full bg-green-600 text-white font-black text-sm flex items-center justify-center shrink-0">{i + 1}</span>
                 <div className="flex-1 min-w-0">
-                  <p className="font-bold text-green-900 text-sm">{d.nome}</p>
-                  <p className="text-xs text-green-700">Média {d.ultima} ({d.pct}%){d.variacao !== null && d.variacao > 0 ? ` · cresceu ${d.variacao}% no trimestre` : ''}</p>
+                  <p className="font-bold text-green-900 text-sm truncate">{d.nome}</p>
+                  <p className="text-xs text-green-700">{d.pct}%{d.variacao !== null && d.variacao > 0 ? ` · +${d.variacao}% no trimestre` : ''}</p>
                 </div>
                 <span className="text-2xl font-black text-green-700 tabular-nums">{d.ultima}</span>
               </div>
             ))}
-            {A.tagsPositivas.length > 0 && (
-              <div className="pt-2">
-                <p className="text-[11px] uppercase font-bold text-on-surface-variant mb-1.5">Segundo os professores</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {A.tagsPositivas.map(t => (
-                    <span key={t.id} className={`text-xs px-2.5 py-1 rounded-full border font-semibold ${TOM.positivo}`}>{t.tag}{t.vezes > 1 ? ` ×${t.vezes}` : ''}</span>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
         </Cartao>
-
-        <Cartao className="border-amber-200">
-          <Titulo icon="flag" titulo="A melhorar" sub="Onde vale a pena concentrar esforço" />
-          <div className="space-y-2.5">
-            {A.fracas.length === 0 && <p className="text-sm text-on-surface-variant">Sem disciplinas em dificuldade. Excelente!</p>}
-            {A.fracas.map(d => (
-              <div key={d.id} className="flex items-center gap-3 rounded-xl bg-amber-50 border border-amber-100 p-3">
-                <span className="w-8 h-8 rounded-full bg-amber-500 text-white flex items-center justify-center"><span className="material-symbols-outlined text-[18px]">priority_high</span></span>
-                <div className="flex-1 min-w-0">
-                  <p className="font-bold text-amber-900 text-sm">{d.nome}</p>
-                  <p className="text-xs text-amber-800">
-                    {d.ultima < 10 ? 'Abaixo do mínimo de 10' : `Média ${d.ultima}`}
-                    {d.variacao !== null && d.variacao <= -8 ? ` · recuou ${Math.abs(d.variacao)}% face ao trimestre anterior` : ''}
-                  </p>
-                </div>
-                <span className="text-2xl font-black text-amber-700 tabular-nums">{d.ultima}</span>
-              </div>
-            ))}
-            {A.tagsAtencao.length > 0 && (
-              <div className="pt-2">
-                <p className="text-[11px] uppercase font-bold text-on-surface-variant mb-1.5">Segundo os professores</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {A.tagsAtencao.map(t => (
-                    <span key={t.id} className={`text-xs px-2.5 py-1 rounded-full border font-semibold ${TOM.atencao}`}>{t.tag}{t.vezes > 1 ? ` ×${t.vezes}` : ''}</span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </Cartao>
-      </div>
+      )}
 
       {/* ═══ DETALHE POR DISCIPLINA ═══ */}
       <div>
@@ -471,63 +424,6 @@ function Ficha({ dados }) {
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </div>
-      </Cartao>
-
-      {/* ═══ PERFIL DESCRITO PELOS PROFESSORES ═══ */}
-      {A.tags.length > 0 && (
-        <Cartao>
-          <Titulo icon="psychology_alt" titulo="Perfil do aluno" sub="Características que os professores mais referem" />
-          <div className="flex flex-wrap gap-2">
-            {A.tags.map(t => (
-              <span key={t.id} className={`inline-flex items-center gap-1.5 text-sm px-3.5 py-1.5 rounded-full border font-semibold ${TOM[t.tom]}`}>
-                <span className="material-symbols-outlined text-[16px]">{CATEGORIA_POR_ID[t.cat]?.icon || 'label'}</span>
-                {t.tag}{t.vezes > 1 && <span className="text-[11px] opacity-70">×{t.vezes}</span>}
-              </span>
-            ))}
-          </div>
-        </Cartao>
-      )}
-
-      {/* ═══ HISTÓRICO ═══ */}
-      <Cartao>
-        <Titulo icon="history_edu" titulo="Percurso académico" sub="Média final de cada ano lectivo" />
-        <div className={`grid grid-cols-1 gap-6 ${A.serieHistorico.length > 1 ? 'lg:grid-cols-2' : ''}`}>
-          {A.serieHistorico.length > 1 && <div className="h-[220px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={A.serieHistorico} margin={{ top: 10, right: 16, left: -16, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="gHist" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={COR.azul} stopOpacity=".45" />
-                    <stop offset="100%" stopColor={COR.azul} stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#eef2f7" />
-                <XAxis dataKey="rotulo" tick={{ fontSize: 12 }} />
-                <YAxis domain={[0, 20]} ticks={[0, 5, 10, 15, 20]} tick={{ fontSize: 11 }} />
-                <ReferenceLine y={10} stroke={COR.vermelho} strokeDasharray="4 4" />
-                <Tooltip />
-                <Area type="monotone" dataKey="media" name="Média" stroke={COR.azul} strokeWidth={3} fill="url(#gHist)" dot={{ r: 5, fill: COR.azul }} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>}
-          <ol className="relative border-l-2 border-slate-200 ml-3 space-y-4">
-            {[...A.historico.map(h => ({ ...h })), { ano: dados.aluno.ano, classe: dados.aluno.classe, turma: dados.aluno.turma, media: A.mediaGeral, resultado: 'Em curso', actual: true }].map(h => (
-              <li key={h.ano} className="ml-5">
-                <span className="absolute -left-[9px] w-4 h-4 rounded-full border-2 border-white" style={{ background: h.actual ? COR.azul : COR.verde }} />
-                <div className="rounded-xl border border-outline-variant p-3 flex items-center justify-between gap-3">
-                  <div>
-                    <p className="font-bold text-on-surface text-sm">{h.ano} · {h.classe}</p>
-                    <p className="text-xs text-on-surface-variant">Turma {h.turma}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xl font-black tabular-nums" style={{ color: corNotaHex(h.media) }}>{h.media !== null ? String(h.media).replace('.', ',') : '—'}</p>
-                    <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${h.actual ? 'bg-blue-50 text-blue-700' : 'bg-green-50 text-green-700'}`}>{h.resultado}</span>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ol>
         </div>
       </Cartao>
 
