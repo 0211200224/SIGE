@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 
 // Convite para instalar o SIGE como aplicação (PWA).
-// Android/computador: o browser dá o evento beforeinstallprompt e instala-se
-// com um toque. iPhone/iPad: não há esse evento, mostra-se a instrução.
+// Android/computador: se o browser der o evento beforeinstallprompt, instala-se
+// com um toque. O Chrome nem sempre o dá (ex.: primeira visita), por isso no
+// telemóvel mostra-se então a instrução do menu. iPhone/iPad: instrução.
 
 // O evento pode chegar antes de o React montar, por isso é guardado logo aqui.
 let pedido = null
@@ -17,6 +18,7 @@ const CHAVE = 'sige_instalar_dispensado'
 const DIAS_ATE_VOLTAR = 7
 const instalada = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true
 const ehIOS = () => /iphone|ipad|ipod/i.test(window.navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+const ehAndroid = () => /android/i.test(window.navigator.userAgent)
 const dispensadoRecentemente = () => {
   try { return Date.now() - Number(localStorage.getItem(CHAVE) || 0) < DIAS_ATE_VOLTAR * 86400000 } catch { return false }
 }
@@ -24,6 +26,14 @@ const dispensadoRecentemente = () => {
 export default function InstalarApp() {
   const [evento, setEvento] = useState(pedido)
   const [fechado, setFechado] = useState(() => instalada() || dispensadoRecentemente())
+
+  // Tempo para o browser enviar o convite antes de mostrar a instrução manual.
+  const [semConvite, setSemConvite] = useState(false)
+
+  useEffect(() => {
+    const t = setTimeout(() => setSemConvite(true), 4000)
+    return () => clearTimeout(t)
+  }, [])
 
   useEffect(() => {
     const instalou = () => setFechado(true)
@@ -34,7 +44,8 @@ export default function InstalarApp() {
   }, [])
 
   const ios = ehIOS()
-  if (fechado || (!evento && !ios)) return null
+  const manualAndroid = !evento && semConvite && ehAndroid()
+  if (fechado || (!evento && !ios && !manualAndroid)) return null
 
   const dispensar = () => {
     try { localStorage.setItem(CHAVE, String(Date.now())) } catch { /* sem armazenamento */ }
@@ -56,6 +67,10 @@ export default function InstalarApp() {
         {ios ? (
           <p className="text-xs text-on-surface-variant mt-0.5">
             No Safari, toque em <b>Partilhar</b> <span className="material-symbols-outlined text-[14px] align-middle">ios_share</span> e depois em <b>Adicionar ao ecrã principal</b>.
+          </p>
+        ) : manualAndroid ? (
+          <p className="text-xs text-on-surface-variant mt-0.5">
+            No menu <b>⋮</b> do navegador, toque em <b>Instalar aplicação</b> ou <b>Adicionar ao ecrã principal</b>.
           </p>
         ) : (
           <>
