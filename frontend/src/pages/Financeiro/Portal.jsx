@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import ResumoPeriodo, { useResumoPeriodo } from '../../components/financeiro/ResumoPeriodo'
 import { Link } from 'react-router-dom'
 import { api } from '../../services/api'
 import StatCard from '../../components/ui/StatCard'
@@ -7,6 +8,7 @@ import PageHeader from '../../components/ui/PageHeader'
 const fmt = (v) => Number(v || 0).toLocaleString('pt-MZ', { minimumFractionDigits: 2 }) + ' MT'
 
 export default function FinanceiroPortal() {
+  const resumoPeriodo = useResumoPeriodo()
   const [stats, setStats] = useState(null)
 
   useEffect(() => {
@@ -53,9 +55,11 @@ export default function FinanceiroPortal() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        <StatCard label="Receita Confirmada" value={stats ? fmt(stats.total_recebido) : '—'} icon="payments" color="text-green-600" bg="bg-green-50" />
-        <StatCard label="Em Dívida" value={stats ? fmt(stats.divida_total) : '—'} icon="money_off" color="text-red-600" bg="bg-red-50" />
+      <div className="mb-4">
+        <ResumoPeriodo {...resumoPeriodo} />
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 mb-8">
         <StatCard label="Pendentes" value={stats?.pendentes ?? '—'} icon="pending" color="text-amber-600" bg="bg-amber-50" />
         <StatCard label="Em Análise" value={stats?.em_analise ?? '—'} icon="manage_search" color="text-blue-600" bg="bg-blue-50" />
       </div>

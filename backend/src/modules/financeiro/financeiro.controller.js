@@ -3,6 +3,7 @@ const h = (fn) => async (req, res, next) => { try { await fn(req, res, next) } c
 const tid = (req) => req.user.escola_id || req.user.tenant_id
 
 module.exports = {
+  resumoPeriodo:       h(async (req, res) => res.json(await svc.resumoPeriodo(tid(req), req.query))),
   obterStats:          h(async (req, res) => res.json(await svc.obterStats(tid(req)))),
 
   obterConfiguracaoIva:    h(async (req, res) => res.json(await svc.obterConfiguracaoIva(tid(req)))),

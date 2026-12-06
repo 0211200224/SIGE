@@ -73,7 +73,9 @@ const dashboardExecutivo = async (tenantId) => {
     // já recebido vem de pagamentos confirmados (nunca 'aprovado' sozinho --
     // o fluxo real grava sempre 'confirmado', 'aprovado' é um valor legado),
     // e a dívida em aberto vem de cobranças, não de pagamentos.
-    db.query(`SELECT COALESCE(SUM(valor),0) AS total FROM pagamentos WHERE escola_id=? AND estado IN ('confirmado','aprovado') AND anulado = 0`, [tenantId]),
+    // Receita do ano civil actual (nunca o acumulado de todos os anos).
+    db.query(`SELECT COALESCE(SUM(valor),0) AS total FROM pagamentos WHERE escola_id=? AND estado IN ('confirmado','aprovado') AND anulado = 0
+              AND EXTRACT(YEAR FROM COALESCE(data_pagamento, criado_em)) = EXTRACT(YEAR FROM CURRENT_DATE)`, [tenantId]),
     db.query(`SELECT COALESCE(SUM(valor - valor_pago),0) AS total FROM cobrancas WHERE escola_id=? AND status IN ('pendente','vencido','parcial')`, [tenantId]),
     db.query(`SELECT COUNT(*) AS total FROM cobrancas WHERE escola_id=? AND status IN ('pendente','vencido','parcial')`, [tenantId]),
     db.query(`SELECT COUNT(DISTINCT aluno_id) AS total FROM cobrancas WHERE escola_id=? AND status IN ('pendente','vencido','parcial')`, [tenantId]),

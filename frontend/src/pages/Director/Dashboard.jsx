@@ -1,4 +1,5 @@
 import { useState, useEffect, useId } from 'react'
+import ResumoPeriodo, { useResumoPeriodo, nomePeriodo } from '../../components/financeiro/ResumoPeriodo'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { api } from '../../services/api'
@@ -204,6 +205,7 @@ function SectionTitle({ icon, label, iconColor, action }) {
 
 // ─── Dashboard principal ──────────────────────────────────────────────────────
 export default function DashboardExecutivo() {
+  const resumoPeriodo = useResumoPeriodo()
   const { user, escola } = useAuth()
   const [data, setData]     = useState(null)
   const [loading, setLoading] = useState(true)
@@ -234,10 +236,12 @@ export default function DashboardExecutivo() {
   const rh = data?.rh            || {}
   const ad = data?.administrativos || {}
 
-  const receita  = Number(fi.receita  || 0)
-  const pendente = Number(fi.pendente || 0)
-  const total    = receita + pendente
-  const taxaCobranca = total > 0 ? (receita * 100) / total : 0
+  // Pizza: o que foi facturado no período escolhido, repartido em pago,
+  // vencido e ainda por vencer.
+  const doPeriodo = resumoPeriodo.resumo?.periodo
+  const pago = doPeriodo?.facturado_pago || 0
+  const total = pago + (doPeriodo?.facturado_vencido || 0) + (doPeriodo?.facturado_por_vencer || 0)
+  const taxaCobranca = total > 0 ? (pago * 100) / total : 0
 
   // Alertas dinâmicos — só aparecem quando há algo a resolver
   const alertas = [
@@ -307,27 +311,20 @@ export default function DashboardExecutivo() {
         </div>
       </div>
 
+      {/* ── FINANÇAS DO PERÍODO ─────────────────────────────────── */}
+      <ResumoPeriodo {...resumoPeriodo} />
+
       {/* ── KPIs ────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 gap-4">
         <Kpi label="Total de Alunos" value={fmtNum(ac.total_alunos)}
           icon="school" to="/secretaria/alunos"
           iconColor={{ bg: 'bg-indigo-50', text: 'text-indigo-600' }}
           sub={`${ac.total_turmas ?? 0} turma${ac.total_turmas !== 1 ? 's' : ''} activa${ac.total_turmas !== 1 ? 's' : ''}`} />
-        <Kpi label="Receita Arrecadada" value={`${fmtMT(receita)} MT`}
-          icon="payments" to="/financeiro"
-          iconColor={{ bg: 'bg-emerald-50', text: 'text-emerald-600' }}
-          sub={pendente > 0 ? `+ ${fmtMT(pendente)} MT pendente` : 'Sem pendências'}
-          alert={fi.inadimplentes > 0} />
         <Kpi label="Funcionários Activos" value={fmtNum(rh.funcionarios_ativos)}
           icon="badge" to="/rh/funcionarios"
           iconColor={{ bg: 'bg-blue-50', text: 'text-blue-600' }}
           sub={rh.contratos_vencer > 0 ? `${rh.contratos_vencer} contrato(s) a vencer` : 'Contratos em ordem'}
           alert={rh.contratos_vencer > 0} />
-        <Kpi label="Dívida em Aberto" value={`${fmtMT(pendente)} MT`}
-          icon="money_off" to="/financeiro/dividas"
-          iconColor={{ bg: 'bg-red-50', text: 'text-red-600' }}
-          sub={pendente > 0 ? `${fmtNum(fi.inadimplentes)} devedor(es) · ${fmtMT(fi.divida_vencida)} MT vencida` : 'Sem dívidas'}
-          alert={fi.divida_vencida > 0} />
       </div>
 
       {/* ── ACADÉMICO + FINANCEIRO ──────────────────────────────── */}
@@ -363,10 +360,11 @@ export default function DashboardExecutivo() {
               </Link>
             }
           />
-          <PizzaFinanceira pago={receita} vencida={Number(fi.divida_vencida || 0)} pendente={Number(fi.divida_por_vencer || 0)} />
+          <p className="text-xs text-on-surface-variant -mt-2 mb-2">Facturado de {nomePeriodo(resumoPeriodo.periodo.ano, resumoPeriodo.periodo.mes)}</p>
+          <PizzaFinanceira pago={pago} vencida={doPeriodo?.facturado_vencido || 0} pendente={doPeriodo?.facturado_por_vencer || 0} />
           {total > 0 && (
             <div className="mt-4 pt-3 border-t border-outline-variant flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
-              <span className="text-on-surface-variant">{fmtNum(fi.inadimplentes)} aluno(s) com dívida</span>
+              <span className="text-on-surface-variant">{fmtNum(fi.inadimplentes)} aluno(s) com dívida no total</span>
               <span className="text-on-surface-variant">Taxa de cobrança <b className="text-on-surface text-sm tabular-nums">{Math.round(taxaCobranca)}%</b></span>
             </div>
           )}

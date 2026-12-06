@@ -102,6 +102,75 @@ const obterStats = async (tenantId) => {
   }
 }
 
+// Resumo de um período (um mês, ou o ano civil inteiro quando não há mês).
+//   Recebido  = dinheiro que entrou no período (data do pagamento).
+//   Facturado = cobranças referentes ao período (mês de referência; sem ele,
+//               data de vencimento ou de criação), mesmo que pagas depois.
+// Nada é apagado de períodos anteriores: só deixam de se somar ao actual.
+const REF_COBRANCA = "COALESCE(c.mes_referencia, to_char(COALESCE(c.data_vencimento, c.criado_em), 'YYYY-MM'))"
+const resumoPeriodo = async (tenantId, { ano, mes } = {}) => {
+  await marcarCobrancasVencidas(tenantId)
+  const hoje = new Date()
+  const a = /^\d{4}$/.test(String(ano || '')) ? Number(ano) : hoje.getFullYear()
+  const m = Number(mes) >= 1 && Number(mes) <= 12 ? Number(mes) : null
+  const chave = (y, mm) => (mm ? `${y}-${String(mm).padStart(2, '0')}` : `${y}`)
+  const actual = chave(a, m)
+  const anterior = m ? (m === 1 ? chave(a - 1, 12) : chave(a, m - 1)) : chave(a - 1, null)
+
+  const totais = async (periodo) => {
+    const [rec, fac] = await Promise.all([
+      db.query(
+        `SELECT COALESCE(SUM(valor),0) AS total, COUNT(*) AS n FROM pagamentos
+         WHERE escola_id = ? AND estado IN ('confirmado','aprovado') AND anulado = 0
+           AND to_char(COALESCE(data_pagamento, criado_em), 'YYYY-MM') LIKE ?`,
+        [tenantId, `${periodo}%`]),
+      db.query(
+        `SELECT COALESCE(SUM(c.valor),0) AS total,
+                COALESCE(SUM(c.valor_pago),0) AS pago,
+                COALESCE(SUM(CASE WHEN c.status = 'vencido' THEN c.valor - c.valor_pago ELSE 0 END),0) AS vencido,
+                COALESCE(SUM(CASE WHEN c.status IN ('pendente','parcial') THEN c.valor - c.valor_pago ELSE 0 END),0) AS por_vencer
+         FROM cobrancas c
+         WHERE c.escola_id = ? AND c.status NOT IN ('cancelado','isento') AND ${REF_COBRANCA} LIKE ?`,
+        [tenantId, `${periodo}%`]),
+    ])
+    const f = fac.rows[0]
+    return {
+      recebido: Number(rec.rows[0].total), num_pagamentos: Number(rec.rows[0].n),
+      facturado: Number(f.total), facturado_pago: Number(f.pago),
+      facturado_vencido: Number(f.vencido), facturado_por_vencer: Number(f.por_vencer),
+    }
+  }
+
+  const [doPeriodo, doAnterior, doAno, divida, anos] = await Promise.all([
+    totais(actual),
+    totais(anterior),
+    totais(String(a)),
+    db.query(
+      `SELECT COALESCE(SUM(c.valor - c.valor_pago),0) AS total,
+              COALESCE(SUM(CASE WHEN ${REF_COBRANCA} < ? THEN c.valor - c.valor_pago ELSE 0 END),0) AS anteriores,
+              COUNT(DISTINCT c.aluno_id) AS devedores
+       FROM cobrancas c WHERE c.escola_id = ? AND c.status IN ('pendente','vencido','parcial')`,
+      [`${hoje.getFullYear()}-01`, tenantId]),
+    db.query(
+      `SELECT DISTINCT LEFT(ref, 4) AS ano FROM (
+         SELECT to_char(COALESCE(data_pagamento, criado_em), 'YYYY') AS ref FROM pagamentos WHERE escola_id = ?
+         UNION SELECT ${REF_COBRANCA} FROM cobrancas c WHERE c.escola_id = ?
+       ) x WHERE ref IS NOT NULL`,
+      [tenantId, tenantId]),
+  ])
+
+  const d = divida.rows[0]
+  return {
+    ano: a, mes: m,
+    periodo: doPeriodo, anterior: doAnterior, total_ano: doAno,
+    divida: {
+      total: Number(d.total), anteriores: Number(d.anteriores),
+      deste_ano: Number(d.total) - Number(d.anteriores), devedores: Number(d.devedores),
+    },
+    anos: [...new Set([...anos.rows.map(r => Number(r.ano)), hoje.getFullYear()])].sort((x, y) => y - x),
+  }
+}
+
 // ─── TAXAS (tipos de cobrança) ─────────────────────────────────────────────────
 const listarTaxas = async (tenantId) => {
   const r = await db.query(
@@ -1081,7 +1150,7 @@ module.exports = {
   obterConfiguracaoIva, atualizarConfiguracaoIva, atualizarDiaVencimentoPadrao,
   listarTaxas, criarTaxa, atualizarTaxa, desactivarTaxa,
   listarCobrancas, criarCobranca, gerarCobrancasTurma, cancelarCobranca, aplicarMulta,
-  listarContas, obterContaAluno,
+  listarContas, obterContaAluno, resumoPeriodo,
   listarPagamentos, registarPagamento, moverParaAnalise, confirmarPagamento, rejeitarPagamento, anularPagamento,
   listarRecibos, obterRecibo,
   listarDividas,

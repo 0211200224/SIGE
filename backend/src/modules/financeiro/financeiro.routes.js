@@ -7,6 +7,7 @@ const tenantMiddleware = require('../../middleware/tenant')
 router.use(authMiddleware, tenantMiddleware)
 
 router.get('/stats', ctrl.obterStats)
+router.get('/resumo-periodo', ctrl.resumoPeriodo)
 router.get('/resumo', ctrl.resumo)
 
 // Configuração fiscal (IVA)

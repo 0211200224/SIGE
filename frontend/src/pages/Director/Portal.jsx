@@ -76,7 +76,7 @@ export default function DirectorPortal() {
           {[
             { label: 'Total Alunos', value: stats.academicos?.total_alunos ?? 0, icon: 'groups', color: 'text-blue-600', bg: 'bg-blue-50' },
             { label: 'Funcionários Activos', value: stats.rh?.funcionarios_ativos ?? 0, icon: 'badge', color: 'text-green-600', bg: 'bg-green-50' },
-            { label: 'Receita (MT)', value: Number(stats.financeiros?.receita ?? 0).toLocaleString('pt-MZ'), icon: 'payments', color: 'text-yellow-600', bg: 'bg-yellow-50' },
+            { label: `Recebido em ${new Date().getFullYear()} (MT)`, value: Number(stats.financeiros?.receita ?? 0).toLocaleString('pt-MZ'), icon: 'payments', color: 'text-yellow-600', bg: 'bg-yellow-50' },
             { label: 'Utilizadores Activos', value: stats.administrativos?.utilizadores_ativos ?? 0, icon: 'person_check', color: 'text-purple-600', bg: 'bg-purple-50' },
           ].map((k) => (
             <div key={k.label} className={`${k.bg} rounded-xl p-4`}>
