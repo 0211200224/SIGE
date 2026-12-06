@@ -46,3 +46,11 @@ exports.estatisticasPresenca = h(async (req, res) => {
 exports.obterPauta = h(async (req, res) => {
   res.json({ data: await svc.obterPauta(tid(req), req.query) })
 })
+
+exports.listarPareceres = h(async (req, res) => {
+  res.json({ data: await svc.listarPareceres(tid(req), pid(req), req.query) })
+})
+
+exports.guardarPareceresLote = h(async (req, res) => {
+  res.json({ data: await svc.guardarPareceresLote(tid(req), pid(req), req.body) })
+})

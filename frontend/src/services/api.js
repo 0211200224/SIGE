@@ -34,6 +34,14 @@ export const api = {
       headers: headers(),
       body: JSON.stringify(body),
     }).then(handleResponse),
+  // Envio que continua mesmo se a página fechar (guardar ao sair). O browser
+  // limita o corpo a 64 KB; devolve false se não o conseguiu iniciar.
+  guardarAoSair: (method, path, body) => {
+    try {
+      fetch(`${BASE}${path}`, { method, headers: headers(), body: JSON.stringify(body), keepalive: true }).catch(() => {})
+      return true
+    } catch { return false }
+  },
   delete: (path) =>
     fetch(`${BASE}${path}`, { method: 'DELETE', headers: headers() }).then(handleResponse),
   // Descarrega um ficheiro binário (ex: .xlsx) com o token de sessão -- um

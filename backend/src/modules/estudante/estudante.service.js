@@ -1,7 +1,6 @@
 const db = require('../../config/database')
 const { marcarCobrancasVencidas } = require('../financeiro/financeiro.service')
 const { calcularTrimestre, mediaAnual } = require('../../utils/avaliacao')
-const { ehAlunoDemo, financeiroDemo, reciboDemo } = require('./financeiroDemo')
 
 const getAlunoId = async (userId) => {
   const r = await db.query('SELECT aluno_id FROM utilizadores WHERE id = ?', [userId])
@@ -56,7 +55,6 @@ const presencas = async (userId, tenantId) => {
 
 const financeiro = async (userId, tenantId) => {
   const alunoId = await getAlunoId(userId)
-  if (ehAlunoDemo(tenantId, alunoId)) return financeiroDemo()
   await marcarCobrancasVencidas(tenantId)
 
   const pgsRes = await db.query(
@@ -106,11 +104,6 @@ const financeiro = async (userId, tenantId) => {
 // aceita um id de pagamento de outro aluno, mesmo da mesma escola).
 const obterRecibo = async (userId, tenantId, pagamentoId) => {
   const alunoId = await getAlunoId(userId)
-  if (ehAlunoDemo(tenantId, alunoId)) {
-    const demo = reciboDemo(await perfil(userId, tenantId), pagamentoId)
-    if (demo) return demo
-    throw Object.assign(new Error('Recibo não encontrado'), { status: 404 })
-  }
   const r = await db.query(
     `SELECT p.*, a.nome AS aluno_nome, a.numero_matricula, t.nome AS taxa_nome,
             cg.nome AS turma_nome, gl.nome AS classe_nome,

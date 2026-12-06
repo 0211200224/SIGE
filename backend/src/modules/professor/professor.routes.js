@@ -13,6 +13,9 @@ router.post('/notas/lote', ctrl.lancarNotasLote)
 router.get('/notas/estado', ctrl.obterEstadoLancamento)
 router.post('/notas/submeter', ctrl.submeterNotas)
 
+router.get('/pareceres', ctrl.listarPareceres)
+router.put('/pareceres/lote', ctrl.guardarPareceresLote)
+
 router.get('/presencas', ctrl.listarPresencas)
 router.post('/presencas', ctrl.registarPresencas)
 router.get('/presencas/estatisticas', ctrl.estatisticasPresenca)

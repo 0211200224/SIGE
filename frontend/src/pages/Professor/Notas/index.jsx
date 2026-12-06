@@ -1,13 +1,24 @@
-import { Fragment, useState, useEffect, useCallback } from 'react'
+import { Fragment, useState, useEffect, useCallback, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../../../services/api'
 import { useToast } from '../../../contexts/ToastContext'
 import { useConfirm } from '../../../contexts/ConfirmContext'
 import PageHeader from '../../../components/ui/PageHeader'
 import EmptyState from '../../../components/ui/EmptyState'
+import { FRASES, CATEGORIAS_FRASES } from '../../../utils/frasesAvaliacao'
 import { TIPOS_AVALIACAO, NOTA_MIN, NOTA_MAX, temValor, calcularTrimestre, corNota } from '../../../utils/avaliacao'
 
 const inputCls = "w-full rounded-lg border border-outline-variant px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 bg-white"
+
+const CHIP = {
+  positivo: { on: 'bg-green-600 text-white border-green-600', off: 'border-green-300 text-green-800 hover:bg-green-50' },
+  atencao: { on: 'bg-amber-500 text-white border-amber-500', off: 'border-amber-300 text-amber-800 hover:bg-amber-50' },
+  neutro: { on: 'bg-slate-600 text-white border-slate-600', off: 'border-slate-300 text-slate-700 hover:bg-slate-50' },
+}
+const AVISO_SAIR = 'Tem alterações por guardar. Guarde ou submeta antes de sair desta página.'
+const AUTOGUARDAR_MS = 8000
+
+const chaveRascunho = (t, d, tr) => `sige_rascunho_notas_${t}_${d}_${tr}`
 
 const foraDaEscala = (v) => temValor(v) && (Number(v) < NOTA_MIN || Number(v) > NOTA_MAX)
 
@@ -40,6 +51,14 @@ export default function ProfessorNotas() {
   // notas[aluno_id] = { acs1, acs2, ap } -- colunas fixas da regra de avaliação
   const [notas, setNotas] = useState({})
   const [alterado, setAlterado] = useState(false)
+  // frases[aluno_id] = [ids das frases escolhidas]; aberto = aluno com o painel de observações aberto
+  const [frases, setFrases] = useState({})
+  const [aberto, setAberto] = useState(null)
+  const [recuperado, setRecuperado] = useState(false)
+  const [autoGuardado, setAutoGuardado] = useState(null)
+  const versao = useRef(0)          // sobe a cada alteração: evita marcar "guardado" se houve edições durante o envio
+  const aGuardar = useRef(false)
+  const vivo = useRef({})           // últimos valores, para o guardar automático e o guardar ao sair
 
   const [disciplinas, setDisciplinas] = useState([])
 
@@ -66,10 +85,11 @@ export default function ProfessorNotas() {
     if (!turmaId || !disciplinaId) return
     setLoadingAlunos(true)
     try {
-      const [a, n, e] = await Promise.all([
+      const [a, n, e, pa] = await Promise.all([
         api.get(`/professor/turmas/${turmaId}/alunos`),
         api.get(`/professor/notas?turma_id=${turmaId}&disciplina_id=${disciplinaId}&trimestre=${trimestre}`),
         api.get(`/professor/notas/estado?turma_id=${turmaId}&disciplina_id=${disciplinaId}&trimestre=${trimestre}`),
+        api.get(`/professor/pareceres?turma_id=${turmaId}&disciplina_id=${disciplinaId}&trimestre=${trimestre}`).catch(() => ({ data: [] })),
       ])
       setEstado(e.data)
       setAlunos(a.data || [])
@@ -80,8 +100,23 @@ export default function ProfessorNotas() {
         if (!ns[nota.aluno_id]) ns[nota.aluno_id] = {}
         ns[nota.aluno_id][tipo] = nota.valor !== null ? String(Number(nota.valor)) : ''
       }
-      setNotas(ns)
-      setAlterado(false)
+      const fs = {}
+      for (const p of (pa.data || [])) fs[p.aluno_id] = p.frases || []
+      setNotas(ns); setFrases(fs); setAberto(null)
+      setAlterado(false); setRecuperado(false); setAutoGuardado(null)
+
+      // Rascunho de uma sessão interrompida (falha de rede, bateria, janela fechada)
+      if (e.data?.disponivel) {
+        try {
+          const rasc = JSON.parse(localStorage.getItem(chaveRascunho(turmaId, disciplinaId, trimestre)) || 'null')
+          if (rasc) {
+            setNotas(rasc.notas || ns); setFrases(rasc.frases || fs)
+            setAlterado(true); setRecuperado(true); versao.current++
+          }
+        } catch { /* rascunho ilegível: ignora */ }
+      } else {
+        try { localStorage.removeItem(chaveRascunho(turmaId, disciplinaId, trimestre)) } catch { /* sem armazenamento */ }
+      }
     } catch {}
     finally { setLoadingAlunos(false) }
   }, [turmaId, disciplinaId, trimestre])
@@ -90,28 +125,59 @@ export default function ProfessorNotas() {
 
   const setNota = (alunoId, tipo, valor) => {
     setNotas(prev => ({ ...prev, [alunoId]: { ...(prev[alunoId] || {}), [tipo]: valor } }))
-    setAlterado(true)
+    versao.current++; setAlterado(true)
+  }
+
+  const alternarFrase = (alunoId, frasId) => {
+    setFrases(prev => {
+      const actuais = prev[alunoId] || []
+      return { ...prev, [alunoId]: actuais.includes(frasId) ? actuais.filter(f => f !== frasId) : [...actuais, frasId] }
+    })
+    versao.current++; setAlterado(true)
+  }
+
+  // Não deixa trocar de turma/disciplina/trimestre com alterações por guardar.
+  const trocar = (definir) => (e) => {
+    if (alterado) { toast.error(AVISO_SAIR); return }
+    definir(e.target.value)
   }
 
   const invalidas = alunos.flatMap(a => TIPOS_AVALIACAO.filter(t => foraDaEscala(notas[a.id]?.[t.tipo])).map(t => `${a.nome} (${t.sigla})`))
 
-  const handleSave = async () => {
-    if (invalidas.length) { toast.error(`Há notas fora da escala ${NOTA_MIN}–${NOTA_MAX}: ${invalidas.slice(0, 3).join(', ')}${invalidas.length > 3 ? '…' : ''}`); return }
-    setSaving(true)
+  // Guarda notas + observações. `silencioso` = guardar automático (sem avisos de sucesso).
+  const guardar = async ({ silencioso = false } = {}) => {
+    if (aGuardar.current) return false
+    if (invalidas.length) {
+      if (!silencioso) toast.error(`Há notas fora da escala ${NOTA_MIN}–${NOTA_MAX}: ${invalidas.slice(0, 3).join(', ')}${invalidas.length > 3 ? '…' : ''}`)
+      return false
+    }
+    aGuardar.current = true
+    const v = versao.current
+    if (!silencioso) setSaving(true)
+    const base = { turma_id: parseInt(turmaId), disciplina_id: parseInt(disciplinaId), trimestre: parseInt(trimestre) }
     const batch = []
     for (const aluno of alunos) {
       for (const { tipo } of TIPOS_AVALIACAO) {
-        const v = notas[aluno.id]?.[tipo]
-        batch.push({ aluno_id: aluno.id, tipo, valor: temValor(v) ? Number(v) : null, observacoes: null })
+        const val = notas[aluno.id]?.[tipo]
+        batch.push({ aluno_id: aluno.id, tipo, valor: temValor(val) ? Number(val) : null, observacoes: null })
       }
     }
     try {
-      await api.post('/professor/notas/lote', { turma_id: parseInt(turmaId), disciplina_id: parseInt(disciplinaId), trimestre: parseInt(trimestre), notas: batch })
-      setAlterado(false)
-      toast.success('Notas guardadas com sucesso.')
-    } catch (err) { toast.error(err.message) }
-    finally { setSaving(false) }
+      await api.post('/professor/notas/lote', { ...base, notas: batch })
+      await api.put('/professor/pareceres/lote', { ...base, pareceres: alunos.map(a => ({ aluno_id: a.id, frases: frases[a.id] || [] })) })
+      if (versao.current === v) {
+        setAlterado(false); setRecuperado(false)
+        try { localStorage.removeItem(chaveRascunho(turmaId, disciplinaId, trimestre)) } catch { /* sem armazenamento */ }
+      }
+      setAutoGuardado(new Date())
+      if (!silencioso) toast.success('Notas e observações guardadas com sucesso.')
+      return true
+    } catch (err) {
+      toast.error(silencioso ? `Não foi possível guardar automaticamente (${err.message}). As alterações ficaram neste aparelho.` : err.message)
+      return false
+    } finally { aGuardar.current = false; if (!silencioso) setSaving(false) }
   }
+  const handleSave = () => guardar()
 
   // Submeter fecha o lançamento desta turma/disciplina/trimestre -- deixa de
   // poder editar até o Pedagógico reabrir explicitamente (fiscalização).
@@ -123,7 +189,7 @@ export default function ProfessorNotas() {
       danger: true, confirmLabel: 'Submeter Notas',
     })
     if (!ok) return
-    if (alterado) await handleSave()
+    if (alterado && !(await guardar())) return
     setSubmetendo(true)
     try {
       await api.post('/professor/notas/submeter', { turma_id: parseInt(turmaId), disciplina_id: parseInt(disciplinaId), trimestre: parseInt(trimestre) })
@@ -132,6 +198,55 @@ export default function ProfessorNotas() {
     } catch (err) { toast.error(err.message) }
     finally { setSubmetendo(false) }
   }
+
+  vivo.current = { alterado, disponivel: !!estado?.disponivel, invalidas: invalidas.length, notas, frases, alunos, turmaId, disciplinaId, trimestre }
+
+  // Rascunho local a cada alteração: sobrevive a falhas de rede, bateria ou janela fechada.
+  useEffect(() => {
+    if (!alterado || !estado?.disponivel) return
+    try { localStorage.setItem(chaveRascunho(turmaId, disciplinaId, trimestre), JSON.stringify({ notas, frases })) } catch { /* sem armazenamento */ }
+  }, [notas, frases, alterado]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Guardar automático: pouco depois da última alteração.
+  useEffect(() => {
+    if (!alterado || !estado?.disponivel) return
+    const t = setTimeout(() => { guardar({ silencioso: true }) }, AUTOGUARDAR_MS)
+    return () => clearTimeout(t)
+  }, [notas, frases, alterado]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Protecção ao sair: aviso do browser, ligações internas bloqueadas e envio
+  // final quando a página fica em segundo plano ou fecha.
+  useEffect(() => {
+    const enviarAoSair = () => {
+      const v = vivo.current
+      if (!v.alterado || !v.disponivel || v.invalidas) return
+      const base = { turma_id: parseInt(v.turmaId), disciplina_id: parseInt(v.disciplinaId), trimestre: parseInt(v.trimestre) }
+      const lote = []
+      for (const a of v.alunos) for (const { tipo } of TIPOS_AVALIACAO) {
+        const val = v.notas[a.id]?.[tipo]
+        lote.push({ aluno_id: a.id, tipo, valor: temValor(val) ? Number(val) : null, observacoes: null })
+      }
+      api.guardarAoSair('POST', '/professor/notas/lote', { ...base, notas: lote })
+      api.guardarAoSair('PUT', '/professor/pareceres/lote', { ...base, pareceres: v.alunos.map(a => ({ aluno_id: a.id, frases: v.frases[a.id] || [] })) })
+    }
+    const aoFechar = (e) => { if (vivo.current.alterado) { enviarAoSair(); e.preventDefault(); e.returnValue = '' } }
+    const aoEsconder = () => { if (document.visibilityState === 'hidden') enviarAoSair() }
+    const aoClicarLigacao = (e) => {
+      if (!vivo.current.alterado) return
+      const a = e.target.closest?.('a[href]')
+      if (!a || a.target === '_blank' || a.origin !== window.location.origin) return
+      e.preventDefault(); e.stopPropagation()
+      toast.error(AVISO_SAIR)
+    }
+    window.addEventListener('beforeunload', aoFechar)
+    document.addEventListener('visibilitychange', aoEsconder)
+    document.addEventListener('click', aoClicarLigacao, true)
+    return () => {
+      window.removeEventListener('beforeunload', aoFechar)
+      document.removeEventListener('visibilitychange', aoEsconder)
+      document.removeEventListener('click', aoClicarLigacao, true)
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const turmaSelecionada = turmas.find(t => String(t.turma_id) === String(turmaId))
   const linhas = alunos.map(a => ({ aluno: a, calc: calcularTrimestre(notas[a.id]) }))
@@ -152,21 +267,21 @@ export default function ProfessorNotas() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className="block text-xs font-medium text-on-surface-variant mb-1.5">Turma *</label>
-            <select value={turmaId} onChange={e => setTurmaId(e.target.value)} className={inputCls}>
+            <select value={turmaId} onChange={trocar(setTurmaId)} className={inputCls}>
               <option value="">Seleccionar turma</option>
               {turmas.map(t => <option key={t.turma_id} value={t.turma_id}>{t.turma_nome} · {t.classe_nome}</option>)}
             </select>
           </div>
           <div>
             <label className="block text-xs font-medium text-on-surface-variant mb-1.5">Disciplina *</label>
-            <select value={disciplinaId} onChange={e => setDisciplinaId(e.target.value)} className={inputCls}>
+            <select value={disciplinaId} onChange={trocar(setDisciplinaId)} className={inputCls}>
               <option value="">Seleccionar disciplina</option>
               {disciplinas.map(d => <option key={d.id} value={d.id}>{d.nome}</option>)}
             </select>
           </div>
           <div>
             <label className="block text-xs font-medium text-on-surface-variant mb-1.5">Trimestre</label>
-            <select value={trimestre} onChange={e => setTrimestre(e.target.value)} className={inputCls}>
+            <select value={trimestre} onChange={trocar(setTrimestre)} className={inputCls}>
               <option value="1">1º Trimestre</option>
               <option value="2">2º Trimestre</option>
               <option value="3">3º Trimestre</option>
@@ -198,6 +313,13 @@ export default function ProfessorNotas() {
                   : 'O Pedagógico ainda não abriu o período lectivo deste trimestre — o lançamento de notas não está disponível.'}
             </p>
           </div>
+        </div>
+      )}
+
+      {recuperado && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 mb-4 flex items-start gap-3 text-xs text-amber-900">
+          <span className="material-symbols-outlined text-[18px]">history</span>
+          <span><b>Recuperámos alterações que ficaram por guardar</b> numa sessão anterior. Reveja e guarde — serão também guardadas automaticamente.</span>
         </div>
       )}
 
@@ -236,11 +358,15 @@ export default function ProfessorNotas() {
                     <th className="px-2 py-3 text-xs font-semibold text-primary text-center w-28 bg-primary/5">
                       Média Trimestre<span className="block text-[9px] font-normal normal-case">automática</span>
                     </th>
+                    <th className="px-2 py-3 text-xs font-medium text-on-surface-variant text-center w-32">
+                      Observação<span className="block text-[9px] font-normal normal-case">opcional</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {linhas.map(({ aluno: a, calc }, i) => (
-                    <tr key={a.id} className={`border-b border-outline-variant last:border-b-0 ${i % 2 === 0 ? '' : 'bg-surface-container-lowest/40'}`}>
+                    <Fragment key={a.id}>
+                    <tr className={`border-b border-outline-variant last:border-b-0 ${i % 2 === 0 ? '' : 'bg-surface-container-lowest/40'}`}>
                       <td className="px-3 sm:px-4 py-2.5 text-xs text-on-surface-variant">{i + 1}</td>
                       <td className="px-3 sm:px-4 py-2.5">
                         <p className="font-medium text-on-surface">{a.nome}</p>
@@ -273,7 +399,48 @@ export default function ProfessorNotas() {
                         return <td key={tipo} className="px-2 py-2.5">{input}</td>
                       })}
                       <td className="px-2 py-2.5 text-center bg-primary/5"><MediaCalculada valor={calc.media_trimestral} destaque /></td>
+                      <td className="px-2 py-2.5 text-center">
+                        <button onClick={() => setAberto(aberto === a.id ? null : a.id)}
+                          aria-expanded={aberto === a.id}
+                          className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold ${
+                            (frases[a.id] || []).length ? 'border-primary/40 bg-primary/10 text-primary' : 'border-outline-variant text-on-surface-variant hover:bg-surface-container-low'}`}>
+                          <span className="material-symbols-outlined text-[15px]">rate_review</span>
+                          {(frases[a.id] || []).length ? `${frases[a.id].length} frase${frases[a.id].length > 1 ? 's' : ''}` : 'Observar'}
+                        </button>
+                      </td>
                     </tr>
+                    {aberto === a.id && (
+                      <tr className="border-b border-outline-variant bg-surface-container-lowest">
+                        <td colSpan={8} className="px-3 sm:px-5 py-4">
+                          <p className="text-xs text-on-surface-variant mb-3">
+                            Toque no que observa em <b className="text-on-surface">{a.nome}</b>. Aparece na ficha de desempenho do aluno e dos encarregados.
+                            <span className="ml-1">Verde = ponto forte · laranja = a melhorar.</span>
+                          </p>
+                          <div className="space-y-3">
+                            {CATEGORIAS_FRASES.map(cat => (
+                              <div key={cat.id}>
+                                <p className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-on-surface-variant mb-1.5">
+                                  <span className="material-symbols-outlined text-[14px]">{cat.icon}</span>{cat.nome}
+                                </p>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {FRASES.filter(f => f.cat === cat.id).map(f => {
+                                    const on = (frases[a.id] || []).includes(f.id)
+                                    return (
+                                      <button key={f.id} type="button" title={f.texto} disabled={!estado?.disponivel}
+                                        onClick={() => alternarFrase(a.id, f.id)} aria-pressed={on}
+                                        className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${on ? CHIP[f.tom].on : `bg-white ${CHIP[f.tom].off}`}`}>
+                                        {on && <span className="material-symbols-outlined text-[13px] align-middle mr-0.5">check</span>}{f.tag}
+                                      </button>
+                                    )
+                                  })}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
@@ -288,7 +455,11 @@ export default function ProfessorNotas() {
           )}
 
           {estado?.disponivel && (
-            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 mt-4">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3 mt-4">
+              <p className="text-xs text-on-surface-variant sm:mr-auto" aria-live="polite">
+                {alterado ? 'Alterações por guardar — guardam-se automaticamente em instantes.'
+                  : autoGuardado ? `Tudo guardado às ${autoGuardado.toLocaleTimeString('pt-MZ', { hour: '2-digit', minute: '2-digit' })}.` : ''}
+              </p>
               <button onClick={handleSave} disabled={saving || submetendo || invalidas.length > 0}
                 className="flex items-center justify-center gap-2 bg-white border border-outline-variant text-on-surface px-6 py-3 rounded-lg text-sm font-medium disabled:opacity-60 hover:bg-surface-bright transition-all shadow-sm">
                 {saving ? <><span className="material-symbols-outlined animate-spin text-[16px]">progress_activity</span>A guardar...</>

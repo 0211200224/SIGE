@@ -166,6 +166,66 @@ const lancarNotasLote = async (tenantId, professorId, { turma_id, disciplina_id,
   return { guardado: resultados.length, removidas }
 }
 
+// ─── PARECERES (observações com frases pré-definidas) ───────────────────────
+// Trabalho extra opcional do professor: em vez de escrever, clica nas frases
+// que observa no aluno. Grava-se o id da frase (catálogo no frontend) e a
+// ficha de Desempenho do estudante lê estes registos.
+
+const MAX_FRASES = 24
+
+const verificarAtribuicao = async (tenantId, professorId, turma_id, disciplina_id) => {
+  const r = await db.query(
+    'SELECT 1 FROM teaching_assignments WHERE escola_id = ? AND professor_id = ? AND class_group_id = ? AND subject_id = ? AND activo = 1',
+    [tenantId, professorId, turma_id, disciplina_id])
+  if (!r.rows[0]) {
+    const err = new Error('Esta turma/disciplina não lhe está atribuída.'); err.status = 403; throw err
+  }
+}
+
+const listarPareceres = async (tenantId, professorId, { turma_id, disciplina_id, trimestre }) => {
+  await verificarAtribuicao(tenantId, professorId, turma_id, disciplina_id)
+  const r = await db.query(
+    `SELECT p.aluno_id, p.frases FROM pareceres_aluno p
+     JOIN aluno_matriculas am ON am.aluno_id = p.aluno_id AND am.class_group_id = ?
+     WHERE p.escola_id = ? AND p.disciplina_id = ? AND p.trimestre = ?`,
+    [turma_id, tenantId, disciplina_id, trimestre])
+  return r.rows.map(x => ({ aluno_id: x.aluno_id, frases: Array.isArray(x.frases) ? x.frases : JSON.parse(x.frases || '[]') }))
+}
+
+const guardarPareceresLote = async (tenantId, professorId, { turma_id, disciplina_id, trimestre, pareceres }) => {
+  await verificarAtribuicao(tenantId, professorId, turma_id, disciplina_id)
+  const estado = await obterEstadoLancamento(tenantId, { turma_id, disciplina_id, trimestre })
+  if (!estado.disponivel) {
+    const err = new Error('Lançamento bloqueado (submetido ou período fechado) — não é possível alterar as observações.')
+    err.status = 403; throw err
+  }
+  const prof = await db.query('SELECT nome FROM utilizadores WHERE id = ? AND escola_id = ?', [professorId, tenantId])
+  const nomeProf = prof.rows[0]?.nome || null
+  const doTurma = new Set((await alunosDaTurma(tenantId, turma_id)).map(a => a.id))
+
+  let guardados = 0, removidos = 0
+  for (const p of pareceres || []) {
+    if (!doTurma.has(Number(p.aluno_id))) continue
+    const frases = [...new Set((Array.isArray(p.frases) ? p.frases : []).filter(f => typeof f === 'string' && /^[a-z_]{3,30}$/.test(f)))].slice(0, MAX_FRASES)
+    if (!frases.length) {
+      const d = await db.query(
+        'DELETE FROM pareceres_aluno WHERE escola_id = ? AND aluno_id = ? AND disciplina_id = ? AND trimestre = ? RETURNING id',
+        [tenantId, p.aluno_id, disciplina_id, trimestre])
+      removidos += d.rows.length
+      continue
+    }
+    await db.query(
+      `INSERT INTO pareceres_aluno (escola_id, aluno_id, disciplina_id, trimestre, professor_id, professor_nome, frases)
+       VALUES (?, ?, ?, ?, ?, ?, ?::jsonb)
+       ON CONFLICT (escola_id, aluno_id, disciplina_id, trimestre) DO UPDATE SET
+         professor_id = EXCLUDED.professor_id, professor_nome = EXCLUDED.professor_nome,
+         frases = EXCLUDED.frases, atualizado_em = NOW()`,
+      [tenantId, p.aluno_id, disciplina_id, trimestre, professorId, nomeProf, JSON.stringify(frases)])
+    guardados++
+  }
+  return { guardados, removidos }
+}
+
 // ─── PRESENÇAS ───────────────────────────────────────────────────────────────
 
 const listarPresencas = async (tenantId, { turma_id, disciplina_id, data }) => {
@@ -271,4 +331,6 @@ module.exports = {
   registarPresencas,
   estatisticasPresenca,
   obterPauta,
+  listarPareceres,
+  guardarPareceresLote,
 }
