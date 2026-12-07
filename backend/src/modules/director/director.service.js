@@ -18,6 +18,7 @@ const calcularAprovacaoReprovacao = async (tenantId) => {
       -- media anual por disciplina (media dos trimestres concluidos, regra ACS/AP)
       SELECT aluno_id, disciplina_id, media_anual AS media
       FROM v_medias_anuais WHERE escola_id = ?
+        AND v_medias_anuais.ano_lectivo = (SELECT e.ano_lectivo FROM escolas e WHERE e.id = v_medias_anuais.escola_id)
     ),
     por_aluno AS (
       SELECT aluno_id, MIN(media) AS pior_media FROM medias GROUP BY aluno_id
@@ -48,7 +49,7 @@ const dashboardExecutivo = async (tenantId) => {
     matriculas, transferencias, utilizadores,
   ] = await Promise.all([
     // Académicos
-    db.query('SELECT COUNT(*) AS total FROM alunos WHERE escola_id = ?', [tenantId]),
+    db.query("SELECT COUNT(*) AS total FROM alunos WHERE escola_id = ? AND status <> 'concluido'", [tenantId]),
     db.query('SELECT COUNT(*) AS total FROM class_groups WHERE escola_id = ? AND activo = 1', [tenantId]),
     calcularAprovacaoReprovacao(tenantId),
     db.query(`
@@ -143,6 +144,7 @@ const dashboardExecutivo = async (tenantId) => {
       WITH medias AS (
         SELECT turma_id, aluno_id, disciplina_id, media_anual AS media
         FROM v_medias_anuais WHERE escola_id = ? AND turma_id IS NOT NULL
+          AND v_medias_anuais.ano_lectivo = (SELECT e.ano_lectivo FROM escolas e WHERE e.id = v_medias_anuais.escola_id)
       ),
       por_aluno AS (
         SELECT turma_id, aluno_id, MIN(media) AS pior, AVG(media) AS media FROM medias GROUP BY turma_id, aluno_id
@@ -495,7 +497,8 @@ const relatorioExecutivo = async (tenantId, tipo) => {
                ROUND(AVG(v.media_anual), 1) AS media,
                COUNT(DISTINCT v.aluno_id) AS total_alunos
         FROM v_medias_anuais v JOIN subjects d ON v.disciplina_id = d.id
-        WHERE v.escola_id = ? GROUP BY d.nome ORDER BY media DESC
+        WHERE v.escola_id = ? AND v.ano_lectivo = (SELECT e.ano_lectivo FROM escolas e WHERE e.id = v.escola_id)
+        GROUP BY d.nome ORDER BY media DESC
       `, [tenantId]),
       db.query(`
         SELECT a.nome, cg.nome AS turma,

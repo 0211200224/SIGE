@@ -9,6 +9,8 @@ const listar = async (tenantId, filtros = {}) => {
   for (const [campo, coluna] of [['aluno_id', 'n.aluno_id'], ['turma_id', 'n.turma_id'], ['disciplina_id', 'n.disciplina_id'], ['trimestre', 'n.trimestre']]) {
     if (filtros[campo] !== undefined && filtros[campo] !== '') { where += ` AND ${coluna} = ?`; params.push(filtros[campo]) }
   }
+  // Sem turma indicada, só o ano lectivo actual da escola.
+  if (!filtros.turma_id) where += ' AND n.ano_lectivo = (SELECT e.ano_lectivo FROM escolas e WHERE e.id = n.escola_id)'
   const result = await db.query(
     `SELECT n.*, a.nome AS aluno_nome, d.nome AS disciplina_nome
      FROM notas n
@@ -70,7 +72,7 @@ const listarPorAluno = async (tenantId, alunoId) => {
     `SELECT n.*, d.nome AS disciplina_nome
      FROM notas n
      JOIN subjects d ON n.disciplina_id = d.id
-     WHERE n.escola_id = ? AND n.aluno_id = ?
+     WHERE n.escola_id = ? AND n.aluno_id = ? AND n.ano_lectivo = (SELECT e.ano_lectivo FROM escolas e WHERE e.id = n.escola_id)
      ORDER BY n.trimestre, d.nome`,
     [tenantId, alunoId]
   )

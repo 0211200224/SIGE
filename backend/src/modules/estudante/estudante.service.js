@@ -32,7 +32,7 @@ const notas = async (userId, tenantId) => {
             d.id AS disciplina_id, d.nome AS disciplina_nome
      FROM notas n
      JOIN subjects d ON n.disciplina_id = d.id
-     WHERE n.escola_id = ? AND n.aluno_id = ?
+     WHERE n.escola_id = ? AND n.aluno_id = ? AND n.ano_lectivo = (SELECT e.ano_lectivo FROM escolas e WHERE e.id = n.escola_id)
      ORDER BY n.trimestre, d.nome, n.tipo`,
     [tenantId, alunoId]
   )
@@ -131,7 +131,7 @@ const boletim = async (userId, tenantId) => {
     db.query(
       `SELECT v.disciplina_id, d.nome AS disciplina_nome, v.trimestre, v.acs1, v.acs2, v.ap, v.media_acs, v.media_trimestral
        FROM v_notas_trimestrais v JOIN subjects d ON d.id = v.disciplina_id
-       WHERE v.escola_id = ? AND v.aluno_id = ?
+       WHERE v.escola_id = ? AND v.aluno_id = ? AND v.ano_lectivo = (SELECT e.ano_lectivo FROM escolas e WHERE e.id = v.escola_id)
        ORDER BY d.nome, v.trimestre`,
       [tenantId, alunoId]),
   ])

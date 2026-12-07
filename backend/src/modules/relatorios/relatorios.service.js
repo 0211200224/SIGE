@@ -2,7 +2,7 @@ const db = require('../../config/database')
 
 const dashboard = async (tenantId) => {
   const [alunos, turmas, funcionarios, pagamentos] = await Promise.all([
-    db.query('SELECT COUNT(*) AS total FROM alunos WHERE escola_id = ?', [tenantId]),
+    db.query("SELECT COUNT(*) AS total FROM alunos WHERE escola_id = ? AND status <> 'concluido'", [tenantId]),
     db.query('SELECT COUNT(*) AS total FROM class_groups WHERE escola_id = ? AND activo = 1', [tenantId]),
     db.query('SELECT COUNT(*) AS total FROM funcionarios WHERE escola_id = ? AND estado = ?', [tenantId, 'activo']),
     // Mesma leitura do módulo Financeiro: o fluxo real grava sempre
@@ -33,6 +33,7 @@ const academico = async (tenantId, filters = {}) => {
              WHERE v.escola_id = ? AND v.media_trimestral IS NOT NULL`
   const params = [tenantId]
   if (turma_id) { sql += ' AND v.turma_id = ?'; params.push(turma_id) }
+  else sql += ' AND v.ano_lectivo = (SELECT e.ano_lectivo FROM escolas e WHERE e.id = v.escola_id)'
   if (trimestre) { sql += ' AND v.trimestre = ?'; params.push(trimestre) }
   sql += ' GROUP BY d.nome ORDER BY media DESC'
   const result = await db.query(sql, params)

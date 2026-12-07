@@ -9,7 +9,7 @@ const financeiroService = require('../financeiro/financeiro.service')
 
 const obterStats = async (tenantId) => {
   const [total, activos, suspensos, transferidos, novasMatriculas, docs, solicitacoes, turmas] = await Promise.all([
-    db.query('SELECT COUNT(*) AS n FROM alunos WHERE escola_id = ?', [tenantId]),
+    db.query("SELECT COUNT(*) AS n FROM alunos WHERE escola_id = ? AND status <> 'concluido'", [tenantId]),
     db.query("SELECT COUNT(*) AS n FROM alunos WHERE escola_id = ? AND status = 'activo'", [tenantId]),
     db.query("SELECT COUNT(*) AS n FROM alunos WHERE escola_id = ? AND status = 'suspenso'", [tenantId]),
     db.query("SELECT COUNT(*) AS n FROM alunos WHERE escola_id = ? AND status = 'transferido'", [tenantId]),
@@ -53,6 +53,8 @@ const listarAlunos = async (tenantId, { search, status, class_group_id, grade_le
     params.push(s, s, s)
   }
   if (status) { where += ' AND a.status = ?'; params.push(status) }
+  // Ex-alunos só aparecem quando pesquisados ou filtrados por estado.
+  else if (!search) { where += " AND a.status <> 'concluido'" }
   if (class_group_id) { where += ' AND a.class_group_id = ?'; params.push(class_group_id) }
   if (grade_level_id) { where += ' AND cg.grade_level_id = ?'; params.push(grade_level_id) }
   if (ano_lectivo) { where += ' AND a.ano_lectivo = ?'; params.push(ano_lectivo) }

@@ -476,6 +476,7 @@ const listarValidacaoNotas = async (tenantId, { class_group_id, disciplina_id, t
   let where = 'n.escola_id = ?'
   const params = [tenantId]
   if (class_group_id) { where += ' AND n.turma_id = ?'; params.push(class_group_id) }
+  else where += ' AND n.ano_lectivo = (SELECT e.ano_lectivo FROM escolas e WHERE e.id = n.escola_id)'
   if (disciplina_id) { where += ' AND n.disciplina_id = ?'; params.push(disciplina_id) }
   if (trimestre) { where += ' AND n.trimestre = ?'; params.push(trimestre) }
 
@@ -605,6 +606,7 @@ const obterNotasAluno = async (tenantId, alunoId, { class_group_id, trimestre } 
   let where = 'n.escola_id = ? AND n.aluno_id = ?'
   const params = [tenantId, alunoId]
   if (class_group_id) { where += ' AND n.turma_id = ?'; params.push(class_group_id) }
+  else where += ' AND n.ano_lectivo = (SELECT e.ano_lectivo FROM escolas e WHERE e.id = n.escola_id)'
   if (trimestre) { where += ' AND n.trimestre = ?'; params.push(trimestre) }
   const r = await db.query(
     `SELECT n.*, s.nome AS disciplina_nome, a.nome AS aluno_nome
@@ -808,7 +810,7 @@ const obterRelatorio = async (tenantId, tipo, { class_group_id, periodo_id, disc
               SUM(CASE WHEN v.media_trimestral >= 10 THEN 1 ELSE 0 END) AS acima_media
        FROM v_notas_trimestrais v
        JOIN subjects s ON v.disciplina_id = s.id
-       WHERE v.escola_id = ? AND v.media_trimestral IS NOT NULL
+       WHERE v.escola_id = ? AND v.media_trimestral IS NOT NULL AND v.ano_lectivo = (SELECT e.ano_lectivo FROM escolas e WHERE e.id = v.escola_id)
        GROUP BY s.id, s.nome
        ORDER BY media DESC`,
       [tenantId]
@@ -863,6 +865,7 @@ const obterRanking = async (tenantId, { class_group_id, periodo_id } = {}) => {
   let where = 'v.escola_id = ?'
   const params = [tenantId]
   if (class_group_id) { where += ' AND v.turma_id = ?'; params.push(class_group_id) }
+  else where += ' AND v.ano_lectivo = (SELECT e.ano_lectivo FROM escolas e WHERE e.id = v.escola_id)'
   const trimestral = !!periodo_id
   if (trimestral) { where += ' AND v.trimestre = ? AND v.media_trimestral IS NOT NULL'; params.push(periodo_id) }
   const col = trimestral ? 'v.media_trimestral' : 'v.media_anual'

@@ -1029,3 +1029,44 @@ CREATE TABLE IF NOT EXISTS pareceres_aluno (
   atualizado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   UNIQUE (escola_id, aluno_id, disciplina_id, trimestre)
 );
+
+-- ─── Ano lectivo nas notas (2026-12-07) ────────────────────────────────────
+-- Para anos diferentes não se misturarem. As vistas v_notas_trimestrais e
+-- v_medias_anuais passam a expor ano_lectivo como última coluna.
+ALTER TABLE notas ADD COLUMN IF NOT EXISTS ano_lectivo VARCHAR(9);
+CREATE OR REPLACE FUNCTION notas_preencher_ano() RETURNS trigger LANGUAGE plpgsql AS $f$
+BEGIN
+  IF NEW.ano_lectivo IS NULL THEN
+    NEW.ano_lectivo := COALESCE((SELECT ano_lectivo FROM class_groups WHERE id = NEW.turma_id), (SELECT ano_lectivo FROM escolas WHERE id = NEW.escola_id));
+  END IF;
+  RETURN NEW;
+END $f$;
+DROP TRIGGER IF EXISTS trg_notas_ano ON notas;
+CREATE TRIGGER trg_notas_ano BEFORE INSERT OR UPDATE ON notas FOR EACH ROW EXECUTE FUNCTION notas_preencher_ano();
+CREATE INDEX IF NOT EXISTS idx_notas_escola_ano ON notas (escola_id, ano_lectivo);
+
+CREATE OR REPLACE VIEW v_notas_trimestrais AS
+WITH base AS (
+  SELECT escola_id, aluno_id, disciplina_id, turma_id, trimestre, ano_lectivo,
+         max(valor) FILTER (WHERE lower(tipo::text) = 'acs1') AS acs1,
+         max(valor) FILTER (WHERE lower(tipo::text) = 'acs2') AS acs2,
+         max(valor) FILTER (WHERE lower(tipo::text) = 'ap') AS ap
+  FROM notas WHERE lower(tipo::text) IN ('acs1','acs2','ap')
+  GROUP BY escola_id, aluno_id, disciplina_id, turma_id, trimestre, ano_lectivo
+), comacs AS (
+  SELECT base.*, CASE WHEN acs1 IS NOT NULL AND acs2 IS NOT NULL THEN round((acs1 + acs2) / 2.0) END AS media_acs FROM base
+)
+SELECT escola_id, aluno_id, disciplina_id, turma_id, trimestre, acs1, acs2, ap, media_acs,
+       CASE WHEN media_acs IS NOT NULL AND ap IS NOT NULL THEN round((2::numeric * media_acs + ap) / 3.0) END AS media_trimestral,
+       ano_lectivo
+FROM comacs;
+
+CREATE OR REPLACE VIEW v_medias_anuais AS
+SELECT escola_id, aluno_id, disciplina_id, turma_id,
+       round(avg(media_trimestral)) AS media_anual, count(*) AS trimestres_concluidos,
+       max(media_trimestral) FILTER (WHERE trimestre = 1) AS media_t1,
+       max(media_trimestral) FILTER (WHERE trimestre = 2) AS media_t2,
+       max(media_trimestral) FILTER (WHERE trimestre = 3) AS media_t3,
+       ano_lectivo
+FROM v_notas_trimestrais WHERE media_trimestral IS NOT NULL
+GROUP BY escola_id, aluno_id, disciplina_id, turma_id, ano_lectivo;

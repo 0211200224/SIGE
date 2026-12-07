@@ -60,20 +60,21 @@ const SQL_VISTAS = `
 -- arred((2*Media ACS + AP)/3); ROUND de numeric arredonda 0,5 para cima.
 CREATE OR REPLACE VIEW v_notas_trimestrais AS
 WITH base AS (
-  SELECT escola_id, aluno_id, disciplina_id, turma_id, trimestre,
+  SELECT escola_id, aluno_id, disciplina_id, turma_id, trimestre, ano_lectivo,
          MAX(valor) FILTER (WHERE LOWER(tipo) = 'acs1') AS acs1,
          MAX(valor) FILTER (WHERE LOWER(tipo) = 'acs2') AS acs2,
          MAX(valor) FILTER (WHERE LOWER(tipo) = 'ap')   AS ap
   FROM notas
   WHERE LOWER(tipo) IN ('acs1', 'acs2', 'ap')
-  GROUP BY escola_id, aluno_id, disciplina_id, turma_id, trimestre
+  GROUP BY escola_id, aluno_id, disciplina_id, turma_id, trimestre, ano_lectivo
 ), comacs AS (
   SELECT base.*,
          CASE WHEN acs1 IS NOT NULL AND acs2 IS NOT NULL THEN ROUND((acs1 + acs2) / 2.0) END AS media_acs
   FROM base
 )
-SELECT comacs.*,
-       CASE WHEN media_acs IS NOT NULL AND ap IS NOT NULL THEN ROUND((2 * media_acs + ap) / 3.0) END AS media_trimestral
+SELECT escola_id, aluno_id, disciplina_id, turma_id, trimestre, acs1, acs2, ap, media_acs,
+       CASE WHEN media_acs IS NOT NULL AND ap IS NOT NULL THEN ROUND((2 * media_acs + ap) / 3.0) END AS media_trimestral,
+       ano_lectivo
 FROM comacs;
 
 -- Media anual = arred(media das medias dos trimestres concluidos).
@@ -83,10 +84,11 @@ SELECT escola_id, aluno_id, disciplina_id, turma_id,
        COUNT(*) AS trimestres_concluidos,
        MAX(media_trimestral) FILTER (WHERE trimestre = 1) AS media_t1,
        MAX(media_trimestral) FILTER (WHERE trimestre = 2) AS media_t2,
-       MAX(media_trimestral) FILTER (WHERE trimestre = 3) AS media_t3
+       MAX(media_trimestral) FILTER (WHERE trimestre = 3) AS media_t3,
+       ano_lectivo
 FROM v_notas_trimestrais
 WHERE media_trimestral IS NOT NULL
-GROUP BY escola_id, aluno_id, disciplina_id, turma_id;
+GROUP BY escola_id, aluno_id, disciplina_id, turma_id, ano_lectivo;
 `
 
 module.exports = {
