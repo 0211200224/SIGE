@@ -14,6 +14,7 @@ const ITEMS = [
   { path: '/secretaria/turmas', icon: 'class', label: 'Turmas' },
   { section: 'Documentação' },
   { path: '/secretaria/solicitacoes', icon: 'pending_actions', label: 'Solicitações' },
+  { path: '/secretaria/certificados', icon: 'workspace_premium', label: 'Certificados' },
   { path: '/secretaria/documentos', icon: 'folder_open', label: 'Arquivo Digital' },
   { path: '/secretaria/relatorios', icon: 'bar_chart', label: 'Relatórios' },
 ]

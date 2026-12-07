@@ -38,6 +38,8 @@ import Matriculas from './pages/Secretaria/Matriculas/index'
 import MatriculaNova from './pages/Secretaria/Matriculas/Nova'
 import TurmasSecretaria from './pages/Secretaria/Turmas/index'
 import Documentos from './pages/Secretaria/Documentos/index'
+import Certificados from './pages/Secretaria/Certificados/index'
+import CertificadoEmitir from './pages/Secretaria/Certificados/Emitir'
 import Encarregados from './pages/Secretaria/Encarregados/index'
 import Transferencias from './pages/Secretaria/Transferencias/index'
 import BoletimTransferencia from './pages/Secretaria/Transferencias/Boletim'
@@ -199,6 +201,8 @@ export default function App() {
               <Route path="encarregados" element={<Encarregados />} />
               <Route path="transferencias" element={<Transferencias />} />
               <Route path="transferencias/:id/boletim" element={<BoletimTransferencia />} />
+              <Route path="certificados" element={<Certificados />} />
+              <Route path="certificados/:alunoId" element={<CertificadoEmitir />} />
               <Route path="solicitacoes" element={<Solicitacoes />} />
               <Route path="documentos" element={<Documentos />} />
               <Route path="relatorios" element={<RelatoriosSecretaria />} />
