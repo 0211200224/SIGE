@@ -88,3 +88,7 @@ exports.obterRelatorio = h(async (req, res) => res.json({ data: await svc.obterR
 
 // RANKING
 exports.obterRanking = h(async (req, res) => res.json({ data: await svc.obterRanking(tid(req), req.query) }))
+
+// CERTIFICADOS
+exports.alunosParaCertificado = h(async (req, res) => res.json({ data: await svc.alunosParaCertificado(tid(req), req.query.classe) }))
+exports.dadosCertificado = h(async (req, res) => res.json({ data: await svc.dadosCertificado(tid(req), req.params.id) }))

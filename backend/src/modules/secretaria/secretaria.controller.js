@@ -119,7 +119,3 @@ exports.obterArquivoDocumento = h(async (req, res) => {
 exports.obterRelatorio = h(async (req, res) => {
   res.json({ data: await svc.obterRelatorio(tid(req), req.params.tipo, req.query) })
 })
-
-exports.dadosCertificado = h(async (req, res) => {
-  res.json({ data: await svc.dadosCertificado(tid(req), req.params.id) })
-})

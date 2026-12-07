@@ -8,10 +8,13 @@ import { useHistoricoNavegacao } from '../../hooks/useNavegacao'
 // utente relevante para esse portal (nunca funcionários dentro do Financeiro,
 // nunca alunos dentro do RH, etc.) e ao clicar abre a ficha desse mesmo
 // portal, nunca reencaminha para o portal de outro perfil. Portais sem uma
-// ficha própria e acessível (Pedagógico, Professor) não mostram a pesquisa.
+// ficha própria e acessível (Professor) não mostram a pesquisa. No Pedagógico abre a lista de alunos
+// ou, dentro dos certificados, o certificado do aluno.
 const SEARCH_CONFIG = {
   '/financeiro': { tipos: ['aluno'], placeholder: 'Pesquisar alunos...', irPara: (r) => `/financeiro/aluno/${r.id}` },
   '/secretaria': { tipos: ['aluno'], placeholder: 'Pesquisar alunos...', irPara: (r) => `/secretaria/alunos/${r.id}` },
+  '/pedagogico/certificados': { tipos: ['aluno'], placeholder: 'Pesquisar alunos...', irPara: (r) => `/pedagogico/certificados/${r.id}` },
+  '/pedagogico': { tipos: ['aluno'], placeholder: 'Pesquisar alunos...', irPara: (r) => `/pedagogico/alunos?search=${encodeURIComponent(r.nome)}` },
   '/rh': { tipos: ['funcionario'], placeholder: 'Pesquisar funcionários...', irPara: (r) => `/rh/funcionarios/${r.id}` },
   '/diretor': {
     tipos: ['aluno', 'funcionario'], placeholder: 'Pesquisar alunos, funcionários...',

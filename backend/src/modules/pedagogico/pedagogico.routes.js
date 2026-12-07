@@ -2,6 +2,7 @@ const express = require('express')
 const router = express.Router()
 const c = require('./pedagogico.controller')
 const auth = require('../../middleware/auth')
+const requireRole = require('../../middleware/role')
 
 router.use(auth)
 
@@ -81,6 +82,10 @@ router.get('/resultados', c.listarResultados)
 
 // Relatórios
 router.get('/relatorios/:tipo', c.obterRelatorio)
+
+// Certificados
+router.get('/certificados', requireRole('pedagogico', 'director'), c.alunosParaCertificado)
+router.get('/certificados/:id', requireRole('pedagogico', 'director'), c.dadosCertificado)
 
 // Ranking
 router.get('/ranking', c.obterRanking)

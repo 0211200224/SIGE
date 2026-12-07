@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { api } from '../../../services/api'
 import { useAuth } from '../../../contexts/AuthContext'
@@ -95,7 +96,9 @@ export default function AlunosPedagogico() {
   const [classes, setClasses] = useState([])
   const [turmas, setTurmas] = useState([])
   const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState('')
+  const termo = useSearchParams()[0].get('search') || ''
+  const [search, setSearch] = useState(termo)
+  useEffect(() => { if (termo) setSearch(termo) }, [termo])
   const [filterClasse, setFilterClasse] = useState('')
   const [filterTurma, setFilterTurma] = useState('')
   const [filterAno, setFilterAno] = useState('')

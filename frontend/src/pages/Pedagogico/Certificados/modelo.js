@@ -18,12 +18,8 @@ const MODELOS = {
   },
 }
 
-export const modeloDa = (escola = {}) => MODELOS[(escola.sigla || '').toUpperCase()] || {
-  cabecalho: (escola.nome || '').toUpperCase(),
-  morada: [escola.localizacao, escola.cidade].filter(Boolean).join(' – '),
-  email: escola.email || '', lema: '', logo: null,
-  gestora: '', cargoGestora: 'director(a)', adjunto: '', directora: '', cargoDirectora: 'O (A) DIRECTOR (A)',
-}
+// Escola sem modelo entregue não emite certificados.
+export const modeloDa = (escola) => MODELOS[(escola?.sigla || '').toUpperCase()] || null
 
 // Disciplinas na ordem em que saem no certificado; `exame` = tem exame final.
 export const DISCIPLINAS = [

@@ -886,7 +886,54 @@ const obterRanking = async (tenantId, { class_group_id, periodo_id } = {}) => {
   return r.rows
 }
 
+// ─── CERTIFICADOS ─────────────────────────────────────────────────────────────
+// Junta tudo o que o certificado precisa: identificação do aluno, escola e as
+// médias anuais por disciplina de cada ano lectivo que o aluno tem no sistema.
+const dadosCertificado = async (tenantId, alunoId) => {
+  const [a, e, m] = await Promise.all([
+    db.query(
+      `SELECT id, nome, genero, TO_CHAR(data_nascimento, 'YYYY-MM-DD') AS data_nascimento,
+              naturalidade, nome_pai, nome_mae, ano_lectivo, numero_matricula, status
+       FROM alunos WHERE id = ? AND escola_id = ?`, [alunoId, tenantId]),
+    db.query('SELECT nome, sigla, localizacao, cidade, provincia, email FROM escolas WHERE id = ?', [tenantId]),
+    db.query(
+      `SELECT v.ano_lectivo AS ano, g.nome AS classe, s.nome AS disciplina, v.media_anual AS media, v.trimestres_concluidos
+       FROM v_medias_anuais v
+       JOIN subjects s ON s.id = v.disciplina_id
+       JOIN class_groups cg ON cg.id = v.turma_id
+       JOIN grade_levels g ON g.id = cg.grade_level_id
+       WHERE v.escola_id = ? AND v.aluno_id = ?
+       ORDER BY v.ano_lectivo DESC, s.nome`, [tenantId, alunoId]),
+  ])
+  if (!a.rows[0]) { const err = new Error('Aluno não encontrado'); err.status = 404; throw err }
+  return { aluno: a.rows[0], escola: e.rows[0] || {}, medias: m.rows }
+}
+
+// Alunos para certificado: um registo por aluno e ano lectivo, com o resumo
+// das notas desse ano. `classe` (ordem) limita à classe do modelo da escola.
+const alunosParaCertificado = async (tenantId, classe) => {
+  const params = [tenantId, tenantId]
+  if (classe) params.push(Number(classe))
+  const r = await db.query(
+    `WITH notas_ano AS (
+       SELECT aluno_id, turma_id, ano_lectivo, MIN(trimestres_concluidos) AS trimestres, ROUND(AVG(media_anual), 1) AS media
+       FROM v_medias_anuais WHERE escola_id = ?
+       GROUP BY aluno_id, turma_id, ano_lectivo
+     )
+     SELECT a.id, a.nome, a.numero_matricula, am.ano_lectivo AS ano, g.nome AS classe, cg.nome AS turma,
+            n.trimestres, n.media
+     FROM aluno_matriculas am
+     JOIN alunos a ON a.id = am.aluno_id
+     JOIN class_groups cg ON cg.id = am.class_group_id
+     JOIN grade_levels g ON g.id = cg.grade_level_id
+     LEFT JOIN notas_ano n ON n.aluno_id = am.aluno_id AND n.turma_id = am.class_group_id AND n.ano_lectivo = am.ano_lectivo
+     WHERE am.escola_id = ? AND am.status <> 'cancelado'${classe ? ' AND g.ordem = ?' : ''}
+     ORDER BY a.nome`, params)
+  return r.rows
+}
+
 module.exports = {
+  dadosCertificado, alunosParaCertificado,
   obterStats,
   listarClasses, criarClasse, atualizarClasse, removerClasse,
   listarSalas, criarSala, atualizarSala, removerSala,

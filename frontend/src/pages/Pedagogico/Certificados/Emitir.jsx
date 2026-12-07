@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../../../services/api'
 import Folha from './Folha'
 import { DISCIPLINAS, modeloDa, notaFinal, classificacao, valido } from './modelo'
@@ -17,27 +17,30 @@ function Campo({ rotulo, valor, onChange, ...p }) {
 
 export default function CertificadoEmitir() {
   const { alunoId } = useParams()
-  const base = '/' + useLocation().pathname.split('/')[1]
+  const anoPedido = useSearchParams()[0].get('ano')
   const [dados, setDados] = useState(null)
   const [erro, setErro] = useState('')
   const [form, setForm] = useState(null)
   const [assin, setAssin] = useState(null)
 
   useEffect(() => {
-    api.get(`/secretaria/alunos/${alunoId}/certificado`).then(({ data }) => {
+    setForm(null); setErro('')
+    api.get(`/pedagogico/certificados/${alunoId}`).then(({ data }) => {
+      const modelo = modeloDa(data.escola)
+      if (!modelo) { setErro('O modelo de certificado desta escola ainda não foi disponibilizado.'); return }
       const a = data.aluno
       // Ano do certificado: o mais recente em que o aluno tem notas da 6.ª.
       const anos = [...new Set(data.medias.filter(x => x.classe.startsWith('6')).map(x => x.ano))]
       setDados({ ...data, anos })
-      setAssin({ ...modeloDa(data.escola), secretaria: '' })
+      setAssin({ ...modelo, secretaria: '' })
       setForm({
         nome: a.nome, genero: a.genero || '', data_nascimento: a.data_nascimento || '',
         natural: '', distrito: '', provincia: a.naturalidade || '',
         nome_pai: a.nome_pai || '', nome_mae: a.nome_mae || '',
-        ano: anos[0] || a.ano_lectivo || String(new Date().getFullYear()), pauta: '', notas: {},
+        ano: anoPedido || anos[0] || a.ano_lectivo || String(new Date().getFullYear()), pauta: '', notas: {},
       })
     }).catch(e => setErro(e.message))
-  }, [alunoId])
+  }, [alunoId, anoPedido])
 
   const medias = useMemo(() => Object.fromEntries(
     (dados?.medias || []).filter(x => x.ano === form?.ano && x.classe.startsWith('6')).map(x => [x.disciplina, x])
@@ -71,7 +74,7 @@ export default function CertificadoEmitir() {
 
       <div className="print:hidden max-w-5xl mx-auto mb-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link to={`${base}/certificados`} className="flex items-center gap-1 text-sm text-on-surface-variant hover:text-primary">
+          <Link to="/pedagogico/certificados" className="flex items-center gap-1 text-sm text-on-surface-variant hover:text-primary">
             <span className="material-symbols-outlined text-[18px]">arrow_back</span>Outro aluno
           </Link>
           <button onClick={() => window.print()} disabled={faltam.length > 0}

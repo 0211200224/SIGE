@@ -5,6 +5,8 @@ import PageHeader from '../../components/ui/PageHeader'
 import StatCard from '../../components/ui/StatCard'
 
 const MODULOS = [
+  { path: '/pedagogico/matriculas', icon: 'assignment', label: 'Matrículas', desc: 'Colocar alunos nas turmas', color: 'bg-sky-600' },
+  { path: '/pedagogico/certificados', icon: 'workspace_premium', label: 'Certificados', desc: 'Alunos elegíveis e emissão de certificados', color: 'bg-amber-600' },
   { path: '/pedagogico/atribuicoes', icon: 'assignment_ind', label: 'Distribuição Docente', desc: 'Atribuir professores a turmas e disciplinas', color: 'bg-blue-500' },
   { path: '/pedagogico/periodos', icon: 'date_range', label: 'Períodos Lectivos', desc: 'Gerir trimestres e exames', color: 'bg-indigo-500' },
   { path: '/pedagogico/validacao-notas', icon: 'fact_check', label: 'Validação de Notas', desc: 'Validar notas e fechar o período lectivo', color: 'bg-green-500' },
