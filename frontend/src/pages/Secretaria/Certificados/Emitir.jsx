@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { api } from '../../../services/api'
 import Folha from './Folha'
 import { DISCIPLINAS, modeloDa, notaFinal, classificacao, valido } from './modelo'
@@ -17,6 +17,7 @@ function Campo({ rotulo, valor, onChange, ...p }) {
 
 export default function CertificadoEmitir() {
   const { alunoId } = useParams()
+  const base = '/' + useLocation().pathname.split('/')[1]
   const [dados, setDados] = useState(null)
   const [erro, setErro] = useState('')
   const [form, setForm] = useState(null)
@@ -70,7 +71,7 @@ export default function CertificadoEmitir() {
 
       <div className="print:hidden max-w-5xl mx-auto mb-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link to="/secretaria/certificados" className="flex items-center gap-1 text-sm text-on-surface-variant hover:text-primary">
+          <Link to={`${base}/certificados`} className="flex items-center gap-1 text-sm text-on-surface-variant hover:text-primary">
             <span className="material-symbols-outlined text-[18px]">arrow_back</span>Outro aluno
           </Link>
           <button onClick={() => window.print()} disabled={faltam.length > 0}

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useNavigate, useSearchParams, Link } from 'react-router-dom'
+import { useNavigate, useSearchParams, useLocation, Link } from 'react-router-dom'
 import { useVoltar } from '../../../hooks/useNavegacao'
 import { api } from '../../../services/api'
 import { useToast } from '../../../contexts/ToastContext'
@@ -9,7 +9,8 @@ const inputCls = "w-full rounded-lg border border-outline-variant px-3 py-2.5 te
 
 export default function MatriculaNova() {
   const navigate = useNavigate()
-  const voltar = useVoltar('/secretaria/matriculas')
+  const base = '/' + useLocation().pathname.split('/')[1]
+  const voltar = useVoltar(`${base}/matriculas`)
   const toast = useToast()
   const [searchParams] = useSearchParams()
   const [alunos, setAlunos] = useState([])
@@ -129,7 +130,9 @@ export default function MatriculaNova() {
                 )}
               </div>
               <p className="mt-2 text-xs text-on-surface-variant">
-                Não encontra o aluno? <Link to="/secretaria/alunos/novo" className="text-primary hover:underline">Registar novo aluno</Link>
+                Não encontra o aluno? {base === '/secretaria'
+                  ? <Link to="/secretaria/alunos/novo" className="text-primary hover:underline">Registar novo aluno</Link>
+                  : 'Peça à secretaria para o registar.'}
               </p>
             </div>
           )}

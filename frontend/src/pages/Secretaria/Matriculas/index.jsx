@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { api } from '../../../services/api'
 import { useToast } from '../../../contexts/ToastContext'
 import { useConfirm } from '../../../contexts/ConfirmContext'
@@ -15,6 +15,7 @@ const STATUS_BADGE = {
 const TURNO_BADGE = { 'Manhã': 'bg-yellow-100 text-yellow-700', 'Tarde': 'bg-orange-100 text-orange-700', 'Noite': 'bg-indigo-100 text-indigo-700' }
 
 export default function Matriculas() {
+  const base = '/' + useLocation().pathname.split('/')[1]
   const toast = useToast()
   const confirmar = useConfirm()
   const [matriculas, setMatriculas] = useState([])
@@ -60,7 +61,7 @@ export default function Matriculas() {
     <div className="p-4 sm:p-6 max-w-6xl mx-auto">
       <PageHeader title="Matrículas" subtitle="Matrículas por turma e ano lectivo"
         action={
-          <Link to="/secretaria/matriculas/nova"
+          <Link to={`${base}/matriculas/nova`}
             className="flex items-center gap-2 bg-primary text-on-primary px-4 py-2.5 rounded-lg text-sm font-medium shadow-sm hover:-translate-y-0.5 transition-all">
             <span className="material-symbols-outlined text-[18px]">add</span>
             Nova Matrícula
@@ -116,7 +117,9 @@ export default function Matriculas() {
                 {matriculas.map(m => (
                   <tr key={m.id} className="hover:bg-surface-container-low/40 transition-colors">
                     <td className="px-4 py-3">
-                      <Link to={`/secretaria/alunos/${m.aluno_id}`} className="hover:text-primary transition-colors">
+                      {/* A ficha do aluno só existe no portal da secretaria */}
+                      <Link to={base === '/secretaria' ? `/secretaria/alunos/${m.aluno_id}` : '#'}
+                        className={base === '/secretaria' ? 'hover:text-primary transition-colors' : 'pointer-events-none'}>
                         <p className="font-semibold text-on-surface">{m.aluno_nome}</p>
                         <p className="text-xs text-on-surface-variant font-mono">{m.numero_matricula}</p>
                       </Link>

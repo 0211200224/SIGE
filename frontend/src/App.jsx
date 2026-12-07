@@ -222,6 +222,10 @@ export default function App() {
               <Route path="periodos" element={<Periodos />} />
               <Route path="planos" element={<PlanosCurriculares />} />
               <Route path="alunos" element={<AlunosPedagogico />} />
+              <Route path="matriculas" element={<Matriculas />} />
+              <Route path="matriculas/nova" element={<MatriculaNova />} />
+              <Route path="certificados" element={<Certificados />} />
+              <Route path="certificados/:alunoId" element={<CertificadoEmitir />} />
               <Route path="validacao-notas" element={<ValidacaoNotas />} />
               <Route path="frequencia" element={<FrequenciaPedagogico />} />
               <Route path="conselhos" element={<ConselhoClasse />} />

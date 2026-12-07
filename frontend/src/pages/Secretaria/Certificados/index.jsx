@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { api } from '../../../services/api'
 import PageHeader from '../../../components/ui/PageHeader'
 import EmptyState from '../../../components/ui/EmptyState'
 
 export default function Certificados() {
+  const base = '/' + useLocation().pathname.split('/')[1]
   const [busca, setBusca] = useState('')
   const [alunos, setAlunos] = useState([])
   const [aProcurar, setAProcurar] = useState(false)
@@ -37,7 +38,7 @@ export default function Certificados() {
       ) : (
         <div className="bg-white rounded-xl border border-outline-variant divide-y divide-outline-variant">
           {alunos.map(a => (
-            <Link key={a.id} to={`/secretaria/certificados/${a.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface-container-low">
+            <Link key={a.id} to={`${base}/certificados/${a.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface-container-low">
               <div className="min-w-0">
                 <p className="font-medium text-sm text-on-surface truncate">{a.nome}</p>
                 <p className="text-xs text-on-surface-variant">
