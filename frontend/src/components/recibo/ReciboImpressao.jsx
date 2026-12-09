@@ -3,6 +3,12 @@ import { useVoltar } from '../../hooks/useNavegacao'
 const fmt = (v) => Number(v || 0).toLocaleString('pt-MZ', { minimumFractionDigits: 2 }) + ' MT'
 const fmtData = (d) => d ? new Date(d).toLocaleDateString('pt-MZ', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'
 const fmtDataHora = (d) => d ? new Date(d).toLocaleString('pt-MZ') : '—'
+// 'YYYY-MM' -> 'março de 2026' (sem passar por Date com fuso: evita recuar um mês)
+const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro']
+const fmtMes = (m) => {
+  const [a, n] = String(m || '').split('-')
+  return a && MESES[Number(n) - 1] ? `${MESES[Number(n) - 1]} de ${a}` : (m || '—')
+}
 
 // Uma "via" do recibo — impresso duas vezes na mesma página (ver componente
 // principal) para poder ser rasgado ao meio: uma via fica na escola, a outra
@@ -30,7 +36,7 @@ function ReciboVia({ recibo, escola, via }) {
         <div><span className="text-on-surface-variant">Aluno:</span> <strong>{recibo.aluno_nome}</strong></div>
         <div><span className="text-on-surface-variant">Nº Matrícula:</span> <span className="font-mono">{recibo.numero_matricula}</span></div>
         <div><span className="text-on-surface-variant">Turma:</span> {recibo.turma_nome || '—'}{recibo.classe_nome ? ` (${recibo.classe_nome})` : ''}</div>
-        <div><span className="text-on-surface-variant">Mês de Referência:</span> {recibo.mes_referencia || '—'}</div>
+        <div><span className="text-on-surface-variant">Referente a:</span> <strong>{fmtMes(recibo.mes_referencia)}</strong></div>
       </div>
 
       <table className="w-full text-xs mb-4 border border-outline-variant print:border-black rounded-lg print:rounded-none overflow-hidden">
@@ -98,8 +104,8 @@ function ReciboVia({ recibo, escola, via }) {
       <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-[11px] text-on-surface-variant border-t border-outline-variant print:border-black pt-3">
         {recibo.numero_comprovativo && <div>Nº Comprovativo: {recibo.numero_comprovativo}</div>}
         {recibo.referencia && <div>Referência: {recibo.referencia}</div>}
-        <div>Data de Pagamento: <strong className="text-on-surface">{fmtData(recibo.data_pagamento)}</strong></div>
-        <div>Data de Emissão: {fmtDataHora(recibo.aprovado_em)}</div>
+        <div>Pago em: <strong className="text-on-surface">{fmtData(recibo.data_pagamento || recibo.aprovado_em)}</strong></div>
+        <div>Registado no sistema em: {fmtDataHora(recibo.aprovado_em || recibo.criado_em)}</div>
         <div>Confirmado por: {recibo.aprovado_por_nome || '—'}</div>
       </div>
       <p className="text-center text-[9px] text-on-surface-variant mt-3">Documento gerado pelo SIGE - SISTEMA INTEGRADO DE GESTÃO ESCOLAR ERP</p>

@@ -6,7 +6,7 @@ import PageHeader from '../../../components/ui/PageHeader'
 import { useVoltar } from '../../../hooks/useNavegacao'
 import { BANCOS_MZ, PORTAIS_EQUIPA, validarContaPagamento } from '../../../services/rhConstantes'
 
-import { CargaHorariaInput, HORARIO_VAZIO, totalSemana } from '../cargaHoraria'
+import { HorasMensaisInput } from '../cargaHoraria'
 
 const TIPOS_CONTRATO = ['efectivo', 'termo_certo', 'termo_incerto', 'prestacao_servicos', 'estagio']
 // A escola paga por dia trabalhado, por hora trabalhada ou salário mensal fixo.
@@ -83,7 +83,7 @@ export default function FuncionarioNovo() {
 
   const [contrato, setContrato] = useState({
     tipo: '', data_inicio: new Date().toISOString().slice(0, 10), data_fim: '',
-    regime_salarial: 'diario', salario: '', horas_semanais: '40', observacoes: '', horario_semanal: { ...HORARIO_VAZIO },
+    regime_salarial: 'diario', salario: '', horas_semanais: '40', observacoes: '', horas_mensais: '',
   })
 
   const [acessoRole, setAcessoRole] = useState('')
@@ -139,7 +139,7 @@ export default function FuncionarioNovo() {
     if (!contrato.tipo) { setError('Seleccione o tipo de contrato.'); return }
     if (!contrato.data_inicio) { setError('A data de início é obrigatória.'); return }
     if (!contrato.salario) { setError('O salário é obrigatório.'); return }
-    if (contrato.regime_salarial === 'horario' && totalSemana(contrato.horario_semanal) <= 0) { setError('Indique as horas previstas em cada dia da semana.'); return }
+    if (contrato.regime_salarial === 'horario' && !(parseFloat(contrato.horas_mensais) > 0)) { setError('Indique as horas por mês do contrato (ex: 16, 20 ou 30).'); return }
     setLoading(true)
     setError('')
     try {
@@ -481,7 +481,7 @@ export default function FuncionarioNovo() {
               </div>
               {contrato.regime_salarial === 'horario' && (
                 <div className="sm:col-span-2">
-                  <CargaHorariaInput value={contrato.horario_semanal} onChange={v => setContrato(c => ({ ...c, horario_semanal: v }))}
+                  <HorasMensaisInput value={contrato.horas_mensais} onChange={v => setContrato(c => ({ ...c, horas_mensais: v }))}
                     valorHora={contrato.salario} labelCls={labelCls} inputCls={inputCls} />
                 </div>
               )}

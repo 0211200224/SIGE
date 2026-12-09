@@ -756,10 +756,18 @@ export default function FolhaDetalhe() {
               <div key={i} className={`flex items-start gap-2 rounded-lg px-3 py-2 text-sm ${a.nivel === 'bloq' ? 'bg-red-50 text-red-800' : 'bg-amber-50 text-amber-800'}`}>
                 <span className="material-symbols-outlined text-[16px] mt-px flex-shrink-0">{a.nivel === 'bloq' ? 'block' : 'warning'}</span>
                 <p className="flex-1 min-w-0"><b>{a.funcionario_nome || 'Folha'}</b> — {a.mensagem}</p>
-                {a.funcionario_id && (
-                  <button onClick={() => navigate(`/rh/funcionarios/${a.funcionario_id}/editar`)}
-                    className="text-xs font-semibold underline whitespace-nowrap hover:opacity-70">Corrigir cadastro</button>
-                )}
+                {a.funcionario_id && (() => {
+                  // O "Corrigir" leva directamente ao sítio onde o problema se resolve.
+                  const destino = a.destino === 'contrato' && a.contrato_id
+                    ? { to: `/rh/contratos?editar=${a.contrato_id}`, label: 'Corrigir contrato' }
+                    : a.destino === 'novo_contrato'
+                      ? { to: `/rh/contratos?novo=${a.funcionario_id}`, label: 'Criar contrato' }
+                      : { to: `/rh/funcionarios/${a.funcionario_id}/editar`, label: 'Corrigir cadastro' }
+                  return (
+                    <button onClick={() => navigate(destino.to)}
+                      className="text-xs font-semibold underline whitespace-nowrap hover:opacity-70">{destino.label}</button>
+                  )
+                })()}
               </div>
             ))}
           </div>

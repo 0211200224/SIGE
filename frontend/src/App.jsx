@@ -99,6 +99,7 @@ import DocumentosFuncionario from './pages/RH/Documentos/index'
 import Departamentos from './pages/RH/Departamentos/index'
 import Cargos from './pages/RH/Cargos/index'
 import ContratoDocumento from './pages/RH/Contratos/Documento'
+import ContratosRH from './pages/RH/Contratos/index'
 import Ferias from './pages/RH/Ferias/index'
 import Faltas from './pages/RH/Faltas/index'
 import FolhaPagamento from './pages/RH/FolhaPagamento/index'
@@ -277,6 +278,7 @@ export default function App() {
               <Route path="funcionarios/:id/documentos" element={<DocumentosFuncionario />} />
               <Route path="departamentos" element={<Departamentos />} />
               <Route path="cargos" element={<Cargos />} />
+              <Route path="contratos" element={<ContratosRH />} />
               <Route path="contratos/:id/documento" element={<ContratoDocumento />} />
               <Route path="ferias" element={<Ferias />} />
               <Route path="faltas" element={<Faltas />} />

@@ -43,8 +43,8 @@ const admissaoSteps = [
     step: 4,
     label: 'Contrato',
     icon: 'description',
-    desc: 'Já incluído ao registar o funcionário',
-    path: '/rh/funcionarios/novo',
+    desc: 'Criar ou editar contratos',
+    path: '/rh/contratos',
     color: 'text-purple-600',
     bg: 'bg-purple-50',
     border: 'border-purple-200',
@@ -55,6 +55,7 @@ const admissaoSteps = [
 
 const gestaoModulos = [
   { path: '/rh/funcionarios', icon: 'badge', label: 'Funcionários', desc: 'Ver lista completa', color: 'text-blue-600', bg: 'bg-blue-50' },
+  { path: '/rh/contratos', icon: 'description', label: 'Contratos', desc: 'Editar, renovar e criar', color: 'text-purple-600', bg: 'bg-purple-50' },
   { path: '/rh/ferias', icon: 'beach_access', label: 'Férias & Licenças', desc: 'Pedidos e aprovações', color: 'text-teal-600', bg: 'bg-teal-50' },
   { path: '/rh/faltas', icon: 'event_busy', label: 'Faltas', desc: 'Registo de ausências', color: 'text-red-600', bg: 'bg-red-50' },
   { path: '/rh/folha-pagamento', icon: 'payments', label: 'Folha de Pagamento', desc: 'Processamento salarial', color: 'text-amber-600', bg: 'bg-amber-50' },

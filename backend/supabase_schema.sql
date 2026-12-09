@@ -1011,6 +1011,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_utilizador_portais_codigo ON utilizador_por
 -- Contratos por hora: carga horaria prevista por dia da semana
 -- ({"1":4,...,"7":0}, 1 = segunda) e faltas em horas.
 ALTER TABLE contratos ADD COLUMN IF NOT EXISTS horario_semanal JSONB;
+-- Contrato por hora: total de horas por mes (ex: 16, 20, 30). As faltas em horas
+-- descontam deste total. horario_semanal fica so para contratos antigos.
+ALTER TABLE contratos ADD COLUMN IF NOT EXISTS horas_mensais NUMERIC(6,2);
 ALTER TABLE faltas_rh ADD COLUMN IF NOT EXISTS horas NUMERIC(6,2);
 
 -- Pareceres dos professores sobre o aluno (ficha de desempenho): por

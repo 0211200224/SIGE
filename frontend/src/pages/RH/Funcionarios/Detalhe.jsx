@@ -23,123 +23,15 @@ const ROLES_SISTEMA = [
   { value: 'pedagogico', label: 'Pedagógico' },
 ]
 
-import { CargaHorariaInput, lerHorario, totalSemana, usePrevistoFalta, CampoHorasFalta } from '../cargaHoraria'
+import { usePrevistoFalta, CampoHorasFalta } from '../cargaHoraria'
+import ModalContrato, { contratoInputCls, contratoLabelCls } from '../Contratos/ModalContrato'
 
-const TIPOS_CONTRATO = ['efectivo', 'termo_certo', 'termo_incerto', 'prestacao_servicos', 'estagio']
-// A escola paga por dia trabalhado, por hora trabalhada ou salário mensal fixo.
-const REGIMES_SALARIAIS = [
-  { v: 'diario', l: 'Diário (valor por dia trabalhado)' },
-  { v: 'horario', l: 'Por hora (valor por hora trabalhada)' },
-  { v: 'mensal', l: 'Mensal (salário fixo)' },
-]
-const LABEL_VALOR = { mensal: 'Salário Mensal (MT) *', diario: 'Valor por Dia (MT) *', horario: 'Valor por Hora (MT) *' }
 const ESTADO_CONTRATO_CLS = {
   activo: 'bg-green-100 text-green-700',
   expirado: 'bg-orange-100 text-orange-700',
   rescindido: 'bg-red-100 text-red-700',
   renovado: 'bg-gray-100 text-gray-500',
 }
-const contratoInputCls = 'w-full px-3 py-2.5 rounded-xl border border-outline-variant text-sm focus:border-primary outline-none bg-white'
-const contratoLabelCls = 'block text-xs font-semibold text-on-surface-variant mb-1 uppercase tracking-wide'
-
-function ModalContrato({ funcionarioId, base, onClose, onSaved }) {
-  const renovando = !!base
-  const [form, setForm] = useState({
-    tipo: base?.tipo || '', data_inicio: renovando ? new Date().toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
-    data_fim: '', regime_salarial: ['mensal', 'horario'].includes(base?.regime_salarial) ? base.regime_salarial : 'diario', salario: base?.salario || '',
-    horas_semanais: base?.horas_semanais || '40', observacoes: '',
-    horario_semanal: lerHorario(base?.horario_semanal),
-  })
-  const [saving, setSaving] = useState(false)
-  const [erro, setErro] = useState('')
-
-  const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
-
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    if (!form.tipo) return setErro('Seleccione o tipo de contrato.')
-    if (!form.data_inicio) return setErro('A data de início é obrigatória.')
-    if (!form.salario) return setErro('O salário é obrigatório.')
-    if (form.regime_salarial === 'horario' && totalSemana(form.horario_semanal) <= 0) return setErro('Indique as horas previstas em cada dia da semana.')
-    setSaving(true)
-    setErro('')
-    try {
-      if (renovando) await api.post(`/rh/contratos/${base.id}/renovar`, form)
-      else await api.post('/rh/contratos', { funcionario_id: funcionarioId, ...form })
-      onSaved()
-      onClose()
-    } catch (err) { setErro(err.message) } finally { setSaving(false) }
-  }
-
-  return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="font-semibold text-on-surface">{renovando ? 'Renovar Contrato' : 'Criar Contrato'}</h3>
-          <button onClick={onClose}><span className="material-symbols-outlined text-on-surface-variant">close</span></button>
-        </div>
-        {erro && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg mb-3">{erro}</p>}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className={contratoLabelCls}>Tipo de Contrato *</label>
-            <select value={form.tipo} onChange={e => set('tipo', e.target.value)} className={contratoInputCls}>
-              <option value="">Seleccionar</option>
-              {TIPOS_CONTRATO.map(t => <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>)}
-            </select>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className={contratoLabelCls}>Data de Início *</label>
-              <input type="date" value={form.data_inicio} onChange={e => set('data_inicio', e.target.value)} className={contratoInputCls} />
-            </div>
-            <div>
-              <label className={contratoLabelCls}>Data de Término</label>
-              <input type="date" value={form.data_fim} onChange={e => set('data_fim', e.target.value)} className={contratoInputCls} />
-            </div>
-          </div>
-          <div>
-            <label className={contratoLabelCls}>Regime Salarial</label>
-            <select value={form.regime_salarial} onChange={e => set('regime_salarial', e.target.value)} className={contratoInputCls}>
-              {REGIMES_SALARIAIS.map(r => <option key={r.v} value={r.v}>{r.l}</option>)}
-            </select>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className={contratoLabelCls}>
-                {LABEL_VALOR[form.regime_salarial] || LABEL_VALOR.mensal}
-              </label>
-              <input type="number" min="0" step="0.01" value={form.salario} onChange={e => set('salario', e.target.value)} className={contratoInputCls} />
-            </div>
-            {form.regime_salarial === 'mensal' && (
-              <div>
-                <label className={contratoLabelCls}>Horas Semanais</label>
-                <input type="number" min="1" max="60" value={form.horas_semanais} onChange={e => set('horas_semanais', e.target.value)} className={contratoInputCls} />
-              </div>
-            )}
-          </div>
-          {form.regime_salarial === 'horario' && (
-            <CargaHorariaInput value={form.horario_semanal} onChange={v => set('horario_semanal', v)} valorHora={form.salario}
-              labelCls={contratoLabelCls} inputCls={contratoInputCls} />
-          )}
-          <div>
-            <label className={contratoLabelCls}>Observações</label>
-            <textarea rows={2} value={form.observacoes} onChange={e => set('observacoes', e.target.value)} placeholder="Opcional"
-              className={`${contratoInputCls} resize-none`} />
-          </div>
-          <div className="flex gap-3 justify-end pt-1">
-            <button type="button" onClick={onClose}
-              className="px-4 py-2 text-sm rounded-xl border border-outline-variant hover:bg-surface-bright">Cancelar</button>
-            <button type="submit" disabled={saving}
-              className="px-4 py-2 text-sm rounded-xl bg-primary text-on-primary font-semibold disabled:opacity-60">
-              {saving ? 'A guardar...' : renovando ? 'Renovar Contrato' : 'Criar Contrato'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  )
-}
-
 function ModalRescindirContrato({ contrato, onClose, onSaved }) {
   const [motivo, setMotivo] = useState('')
   const [saving, setSaving] = useState(false)
@@ -508,6 +400,7 @@ export default function FuncionarioDetalhe() {
       )}
       {modalContrato && (
         <ModalContrato
+          modo={modalContrato.modo}
           funcionarioId={id}
           base={modalContrato.base}
           onClose={() => setModalContrato(null)}
@@ -707,7 +600,7 @@ export default function FuncionarioDetalhe() {
                 Contratos
               </h3>
               {!contratos.some(c => c.estado === 'activo') && (
-                <button onClick={() => setModalContrato({ base: null })}
+                <button onClick={() => setModalContrato({ base: null, modo: 'criar' })}
                   className="flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline">
                   <span className="material-symbols-outlined text-[16px]">add_circle</span>Criar Contrato
                 </button>
@@ -741,9 +634,15 @@ export default function FuncionarioDetalhe() {
                         className="flex items-center gap-1.5 text-xs font-medium text-primary hover:underline">
                         <span className="material-symbols-outlined text-[14px]">print</span>Ver / Imprimir
                       </Link>
+                      {['activo', 'expirado'].includes(ct.estado) && (
+                        <button onClick={() => setModalContrato({ base: ct, modo: 'editar' })}
+                          className="flex items-center gap-1.5 text-xs font-medium text-primary hover:underline">
+                          <span className="material-symbols-outlined text-[14px]">edit</span>Editar
+                        </button>
+                      )}
                       {ct.estado === 'activo' && (
                         <>
-                          <button onClick={() => setModalContrato({ base: ct })}
+                          <button onClick={() => setModalContrato({ base: ct, modo: 'renovar' })}
                             className="flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:underline">
                             <span className="material-symbols-outlined text-[14px]">autorenew</span>Renovar
                           </button>
@@ -754,7 +653,7 @@ export default function FuncionarioDetalhe() {
                         </>
                       )}
                       {ct.estado === 'expirado' && (
-                        <button onClick={() => setModalContrato({ base: ct })}
+                        <button onClick={() => setModalContrato({ base: ct, modo: 'renovar' })}
                           className="flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:underline">
                           <span className="material-symbols-outlined text-[14px]">autorenew</span>Renovar
                         </button>

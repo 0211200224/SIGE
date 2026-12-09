@@ -494,16 +494,18 @@ export default function Pagamentos() {
 
           {/* Mês de Referência */}
           <div>
-            <label className="block text-xs font-semibold text-on-surface-variant mb-1.5">Mês de Referência</label>
+            <label className="block text-xs font-semibold text-on-surface-variant mb-1.5">Referente a (mês que está a ser pago)</label>
             <input type="month" className={inputCls} value={form.mes_referencia}
               onChange={e => set('mes_referencia', e.target.value)} />
           </div>
 
           {/* Data do Pagamento */}
           <div>
-            <label className="block text-xs font-semibold text-on-surface-variant mb-1.5">Data do Pagamento</label>
-            <input type="date" className={inputCls} value={form.data_pagamento}
+            <label className="block text-xs font-semibold text-on-surface-variant mb-1.5">Pago em (dia em que o dinheiro foi entregue)</label>
+            <input type="date" required className={inputCls} value={form.data_pagamento}
+              max={new Date().toISOString().split('T')[0]}
               onChange={e => set('data_pagamento', e.target.value)} />
+            <p className="text-[11px] text-on-surface-variant mt-1">O recibo mostra também o dia e hora em que o registo foi feito no sistema.</p>
           </div>
 
           {/* Nº Comprovativo */}

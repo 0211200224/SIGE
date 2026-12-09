@@ -142,6 +142,12 @@ export default function ContratoDocumento() {
                 <p className="text-on-surface">{ct.horas_semanais}h / semana</p>
               </div>
             )}
+            {ct.regime_salarial === 'horario' && parseFloat(ct.horas_mensais) > 0 && (
+              <div>
+                <p className="text-xs text-on-surface-variant">Carga Horária</p>
+                <p className="text-on-surface">{parseFloat(ct.horas_mensais)}h / mês</p>
+              </div>
+            )}
             <div>
               <p className="text-xs text-on-surface-variant">Estado do Contrato</p>
               <p className="text-on-surface">{ESTADO_LABEL[ct.estado] || ct.estado}</p>

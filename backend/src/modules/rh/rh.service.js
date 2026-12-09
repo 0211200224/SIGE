@@ -464,24 +464,41 @@ const horasPrevistasNoMes = (horario, mes, ano, dataInicio, dataFim) => {
   }
   return Math.round(total * 100) / 100
 }
-// Valida e normaliza o horario de um contrato por hora (obrigatorio nesse
-// regime); nos outros regimes nao se guarda horario.
-const prepararHorario = (regime, horario_semanal, horas_semanais, anterior) => {
-  if (regime !== 'horario') return { horario: null, horasSemanais: horas_semanais || 40 }
-  const h = lerHorarioSemanal(horario_semanal !== undefined ? horario_semanal : anterior)
-  if (!h) throw erroValidacao('Indique a carga horária prevista: as horas de cada dia da semana em que o funcionário trabalha.')
-  return { horario: JSON.stringify(h), horasSemanais: Math.round(totalHorasSemana(h)) || 1 }
+// Contrato por hora: a carga horária é o TOTAL DE HORAS POR MÊS (ex: 16, 20
+// ou 30), não horas por dia. As faltas descontam desse total. Contratos
+// antigos só têm o horário por dia da semana (horario_semanal): esses
+// continuam a funcionar até serem editados.
+const horasMensaisDoContrato = (ct, mes, ano) => {
+  const hm = parseFloat(ct?.horas_mensais)
+  if (hm > 0) return hm
+  const h = lerHorarioSemanal(ct?.horario_semanal)
+  return h ? horasPrevistasNoMes(h, mes, ano, ct.data_inicio, ct.data_fim) : 0
+}
+// Valida e normaliza a carga horária de um contrato por hora (obrigatória
+// nesse regime); nos outros regimes não se guarda.
+const prepararHorario = (regime, dados, anterior = {}) => {
+  if (regime !== 'horario') return { horario: null, horasMensais: null, horasSemanais: dados.horas_semanais || 40 }
+  const informado = dados.horas_mensais !== undefined && dados.horas_mensais !== null && dados.horas_mensais !== ''
+  const hm = Math.round(parseFloat(informado ? dados.horas_mensais : anterior.horas_mensais) * 100) / 100
+  if (hm > 0) {
+    if (hm > 744) throw erroValidacao('As horas mensais não podem ser mais do que as horas de um mês.')
+    return { horario: null, horasMensais: hm, horasSemanais: Math.max(1, Math.round(hm / 4.33)) }
+  }
+  // Sem horas mensais: só se aceita se o contrato antigo ainda tiver o horário por dia.
+  const legado = informado ? null : lerHorarioSemanal(anterior.horario_semanal)
+  if (!legado) throw erroValidacao('Indique as horas mensais do contrato (o total de horas que o funcionário dá por mês, ex: 16, 20 ou 30).')
+  return { horario: JSON.stringify(legado), horasMensais: null, horasSemanais: Math.round(totalHorasSemana(legado)) || 1 }
 }
 
 const criarContrato = async (tenantId, dados) => {
-  const { funcionario_id, tipo, data_inicio, data_fim, salario, regime_salarial, horas_semanais, horario_semanal, observacoes, arquivo } = dados
+  const { funcionario_id, tipo, data_inicio, data_fim, salario, regime_salarial, observacoes, arquivo } = dados
   garantirRegimeAceite(regime_salarial)
   const regime = REGIMES_SALARIAIS.includes(regime_salarial) ? regime_salarial : 'mensal'
-  const { horario, horasSemanais } = prepararHorario(regime, horario_semanal, horas_semanais)
+  const { horario, horasMensais, horasSemanais } = prepararHorario(regime, dados)
   const r = await db.query(
-    `INSERT INTO contratos (escola_id, funcionario_id, tipo, data_inicio, data_fim, regime_salarial, salario, horas_semanais, horario_semanal, observacoes, arquivo)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [tenantId, funcionario_id, tipo, data_inicio, data_fim || null, regime, salario, horasSemanais, horario, observacoes || null, arquivo || null]
+    `INSERT INTO contratos (escola_id, funcionario_id, tipo, data_inicio, data_fim, regime_salarial, salario, horas_semanais, horas_mensais, horario_semanal, observacoes, arquivo)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [tenantId, funcionario_id, tipo, data_inicio, data_fim || null, regime, salario, horasSemanais, horasMensais, horario, observacoes || null, arquivo || null]
   )
   const f = await db.query(
     `SELECT ct.*, f.nome AS funcionario_nome FROM contratos ct JOIN funcionarios f ON ct.funcionario_id=f.id WHERE ct.id=?`,
@@ -496,17 +513,18 @@ const criarContrato = async (tenantId, dados) => {
 // renovar sao acoes proprias (rescindirContrato/renovarContrato), para
 // nunca se perder o motivo ou o contrato seguinte que a mudanca implica.
 const atualizarContrato = async (tenantId, id, dados) => {
-  const { tipo, data_inicio, data_fim, salario, regime_salarial, horas_semanais, horario_semanal, observacoes, arquivo } = dados
+  const { tipo, data_inicio, data_fim, salario, regime_salarial, observacoes, arquivo } = dados
   garantirRegimeAceite(regime_salarial)
   const regime = REGIMES_SALARIAIS.includes(regime_salarial) ? regime_salarial : 'mensal'
-  const actual = await db.query('SELECT horario_semanal FROM contratos WHERE id=? AND escola_id=?', [id, tenantId])
-  const { horario, horasSemanais } = prepararHorario(regime, horario_semanal, horas_semanais, actual.rows[0]?.horario_semanal)
+  const actual = await db.query('SELECT horario_semanal, horas_mensais FROM contratos WHERE id=? AND escola_id=?', [id, tenantId])
+  if (!actual.rows[0]) throw new Error('Contrato não encontrado')
+  const { horario, horasMensais, horasSemanais } = prepararHorario(regime, dados, actual.rows[0])
   const setArquivo = arquivo !== undefined ? ', arquivo=?' : ''
-  const params = [tipo, data_inicio, data_fim || null, regime, salario, horasSemanais, horario, observacoes || null]
+  const params = [tipo, data_inicio, data_fim || null, regime, salario, horasSemanais, horasMensais, horario, observacoes || null]
   if (arquivo !== undefined) params.push(arquivo || null)
   params.push(id, tenantId)
   await db.query(
-    `UPDATE contratos SET tipo=?, data_inicio=?, data_fim=?, regime_salarial=?, salario=?, horas_semanais=?, horario_semanal=?, observacoes=?${setArquivo}
+    `UPDATE contratos SET tipo=?, data_inicio=?, data_fim=?, regime_salarial=?, salario=?, horas_semanais=?, horas_mensais=?, horario_semanal=?, observacoes=?${setArquivo}
      WHERE id=? AND escola_id=?`,
     params
   )
@@ -540,15 +558,15 @@ const renovarContrato = async (tenantId, id, dados) => {
   if (!atual.rows[0]) throw new Error('Contrato não encontrado')
   const c = atual.rows[0]
   if (!['activo', 'expirado'].includes(c.estado)) throw new Error('Só é possível renovar um contrato activo ou expirado')
-  const { tipo, data_inicio, data_fim, salario, regime_salarial, horas_semanais, horario_semanal, observacoes } = dados
+  const { tipo, data_inicio, data_fim, salario, regime_salarial, horas_semanais, observacoes } = dados
   if (!data_inicio || !salario) throw new Error('Data de início e salário são obrigatórios')
   garantirRegimeAceite(regime_salarial)
   const regime = REGIMES_SALARIAIS.includes(regime_salarial) ? regime_salarial : c.regime_salarial
-  const { horario, horasSemanais } = prepararHorario(regime, horario_semanal, horas_semanais || c.horas_semanais, c.horario_semanal)
+  const { horario, horasMensais, horasSemanais } = prepararHorario(regime, { ...dados, horas_semanais: horas_semanais || c.horas_semanais }, c)
   const r = await db.query(
-    `INSERT INTO contratos (escola_id, funcionario_id, tipo, data_inicio, data_fim, regime_salarial, salario, horas_semanais, horario_semanal, observacoes)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [tenantId, c.funcionario_id, tipo || c.tipo, data_inicio, data_fim || null, regime, salario, horasSemanais, horario, observacoes || null]
+    `INSERT INTO contratos (escola_id, funcionario_id, tipo, data_inicio, data_fim, regime_salarial, salario, horas_semanais, horas_mensais, horario_semanal, observacoes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [tenantId, c.funcionario_id, tipo || c.tipo, data_inicio, data_fim || null, regime, salario, horasSemanais, horasMensais, horario, observacoes || null]
   )
   await db.query("UPDATE contratos SET estado='renovado' WHERE id=? AND escola_id=?", [id, tenantId])
   const f = await db.query(
@@ -623,7 +641,7 @@ const listarFaltas = async (tenantId, filters = {}) => {
 // para saber o regime e as horas previstas nesse dia.
 const contratoNaData = async (tenantId, funcionarioId, data) => {
   const r = await db.query(
-    `SELECT id, regime_salarial, horario_semanal, data_inicio, data_fim FROM contratos
+    `SELECT id, regime_salarial, horario_semanal, horas_mensais, data_inicio, data_fim FROM contratos
      WHERE escola_id=? AND funcionario_id=? AND data_inicio <= ? AND (data_fim IS NULL OR data_fim >= ?)
      ORDER BY (estado='activo') DESC, data_inicio DESC LIMIT 1`,
     [tenantId, funcionarioId, data, data]
@@ -636,13 +654,19 @@ const contratoNaData = async (tenantId, funcionarioId, data) => {
 const previstoFalta = async (tenantId, { funcionario_id, data } = {}) => {
   if (!funcionario_id || !data) throw erroValidacao('Indique o funcionário e a data.')
   const ct = await contratoNaData(tenantId, funcionario_id, data)
-  if (!ct) return { regime_salarial: null, horas_previstas: null, horario_semanal: null }
-  const horario = lerHorarioSemanal(ct.horario_semanal)
-  return {
-    regime_salarial: ct.regime_salarial,
-    horario_semanal: horario,
-    horas_previstas: ct.regime_salarial === 'horario' ? horasPrevistasNoDia(horario, data) : null,
+  if (!ct) return { regime_salarial: null, horas_mensais: null }
+  const [ano, mes] = dataIso(data).split('-').map(Number)
+  const mensal = ct.regime_salarial === 'horario' ? horasMensaisDoContrato(ct, mes, ano) : null
+  let ja = 0
+  if (mensal) {
+    const r = await db.query(
+      `SELECT COALESCE(SUM(horas),0) AS h FROM faltas_rh
+       WHERE escola_id=? AND funcionario_id=? AND EXTRACT(MONTH FROM data)=? AND EXTRACT(YEAR FROM data)=? AND tipo='injustificada'`,
+      [tenantId, funcionario_id, mes, ano]
+    )
+    ja = parseFloat(r.rows[0]?.h) || 0
   }
+  return { regime_salarial: ct.regime_salarial, horas_mensais: mensal, horas_ja_em_falta: ja }
 }
 
 const criarFalta = async (tenantId, dados) => {
@@ -650,17 +674,18 @@ const criarFalta = async (tenantId, dados) => {
   if (!funcionario_id || !data) throw erroValidacao('Seleccione o funcionário e a data.')
   let dias = Math.min(31, Math.max(1, parseInt(dados.dias, 10) || 1))
   let horas = null
-  // Funcionario por hora: a falta e' em horas desse dia, nunca mais do que
-  // as horas previstas no contrato para esse dia da semana.
+  // Funcionario por hora: a falta e' um numero de horas (ex: 1 ou 2) que se
+  // subtrai ao total de horas mensais do contrato.
   const ct = await contratoNaData(tenantId, funcionario_id, data)
   if (ct && ct.regime_salarial === 'horario') {
-    const horario = lerHorarioSemanal(ct.horario_semanal)
-    if (!horario) throw erroValidacao('O contrato deste funcionário não tem a carga horária prevista por dia. Actualize o contrato primeiro.')
-    const previstas = horasPrevistasNoDia(horario, data)
-    if (!(previstas > 0)) throw erroValidacao('Este funcionário não tem horas previstas neste dia da semana — não há falta a registar.')
-    horas = (dados.horas === undefined || dados.horas === '' || dados.horas === null) ? previstas : parseFloat(dados.horas)
-    if (!(horas > 0)) throw erroValidacao('Indique as horas em falta.')
-    if (horas > previstas) throw erroValidacao(`Só estavam previstas ${previstas} h neste dia — a falta não pode ter mais horas.`)
+    const prev = await previstoFalta(tenantId, { funcionario_id, data })
+    if (!(prev.horas_mensais > 0)) throw erroValidacao('O contrato deste funcionário (por hora) não tem as horas mensais. Actualize o contrato primeiro.')
+    horas = parseFloat(dados.horas)
+    if (!(horas > 0)) throw erroValidacao('Indique as horas em falta (por exemplo 1 ou 2).')
+    if (horas > 24) throw erroValidacao('Uma falta não pode ter mais de 24 horas num dia.')
+    if ((tipo || 'injustificada') === 'injustificada' && prev.horas_ja_em_falta + horas > prev.horas_mensais + 1e-9) {
+      throw erroValidacao(`Este funcionário tem ${prev.horas_mensais} h por mês e já tem ${prev.horas_ja_em_falta} h de falta injustificada — não dá para tirar mais ${horas} h.`)
+    }
     dias = 1
   }
   const r = await db.query(
@@ -827,7 +852,7 @@ const gerarFolha = async (tenantId, mes, ano, userId) => {
        (SELECT ct.regime_salarial FROM contratos ct
         WHERE ct.funcionario_id=f.id AND ct.escola_id=f.escola_id AND ct.estado='activo'
         ORDER BY ct.data_inicio DESC LIMIT 1) AS regime_salarial_contrato,
-       (SELECT json_build_object('horario', ct.horario_semanal, 'inicio', to_char(ct.data_inicio, 'YYYY-MM-DD'), 'fim', to_char(ct.data_fim, 'YYYY-MM-DD'))
+       (SELECT json_build_object('horario', ct.horario_semanal, 'horas_mensais', ct.horas_mensais, 'inicio', to_char(ct.data_inicio, 'YYYY-MM-DD'), 'fim', to_char(ct.data_fim, 'YYYY-MM-DD'))
         FROM contratos ct
         WHERE ct.funcionario_id=f.id AND ct.escola_id=f.escola_id AND ct.estado='activo'
         ORDER BY ct.data_inicio DESC LIMIT 1) AS contrato_horario
@@ -881,7 +906,10 @@ const gerarFolha = async (tenantId, mes, ano, userId) => {
     if (regime === 'horario') {
       const ch = func.contrato_horario || {}
       horario = lerHorarioSemanal(ch.horario)
-      horasPrevistas = horasPrevistasNoMes(horario, mes, ano, ch.inicio, ch.fim)
+      // Horas mensais do contrato; contratos antigos (só horário por dia) calculam-se pelo calendário.
+      horasPrevistas = parseFloat(ch.horas_mensais) > 0
+        ? parseFloat(ch.horas_mensais)
+        : horasPrevistasNoMes(horario, mes, ano, ch.inicio, ch.fim)
       horasFalta = faltasDetalhe.rows
         .filter(fa => fa.funcionario_id === func.id)
         .reduce((s, fa) => s + (fa.horas !== null && fa.horas !== undefined ? (parseFloat(fa.horas) || 0) : horasPrevistasNoDia(horario, fa.data)), 0)
@@ -910,10 +938,10 @@ const gerarFolha = async (tenantId, mes, ano, userId) => {
     const camposLegado = extrairCamposLegado(resultado.componentes_aplicados)
     const notas = []
     if (regime === 'horario') {
-      notas.push(`${horasPrevistas} h previstas no mês` + (horasFalta > 0 ? ` − ${horasFalta} h de falta injustificada` : ''))
+      notas.push(`${horasPrevistas} h mensais do contrato` + (horasFalta > 0 ? ` − ${horasFalta} h de falta injustificada` : ''))
     } else if (faltasInjust > 0) notas.push(`${faltasInjust} dia(s) de falta injustificada deduzido(s)`)
     const avisos = [...resultado.avisos]
-    if (regime === 'horario' && !horario) avisos.push('Regime por hora sem carga horária no contrato: indique as horas trabalhadas em "Ajustar" ou actualize o contrato.')
+    if (regime === 'horario' && !(horasPrevistas > 0)) avisos.push('Regime por hora sem horas mensais no contrato: indique as horas trabalhadas em "Ajustar" ou actualize o contrato.')
 
     await db.query(
       `INSERT INTO salarios
@@ -1074,9 +1102,12 @@ const resumirGrupos = (linhas) => {
 const analisarFolha = async (tenantId, folhaId, linhas) => {
   const bloqueantes = []
   const alertas = []
-  const add = (lista, l, mensagem) => lista.push({
+  // destino = onde se corrige: 'cadastro' (ficha do funcionário), 'contrato'
+  // (editar o contrato dele) ou 'novo_contrato' (não tem nenhum activo).
+  const add = (lista, l, mensagem, destino = 'cadastro') => lista.push({
     salario_id: l?.id || null, funcionario_id: l?.funcionario_id || null,
     funcionario_nome: l?.funcionario_nome || null, mensagem,
+    destino, contrato_id: l?.contrato_id || null,
   })
   const porConta = {}
 
@@ -1093,9 +1124,9 @@ const analisarFolha = async (tenantId, folhaId, linhas) => {
     if (conta) (porConta[`${metodo}:${conta}`] ||= []).push(l)
 
     if (num(l.valor_liquido) < 0) add(bloqueantes, l, 'Salário líquido negativo — as deduções são maiores do que o bruto.')
-    if (l.regime_salarial === 'horario' && !(num(l.quantidade_trabalhada) > 0)) add(bloqueantes, l, 'Regime horário sem horas trabalhadas indicadas.')
+    if (l.regime_salarial === 'horario' && !(num(l.quantidade_trabalhada) > 0)) add(bloqueantes, l, 'Regime horário sem horas trabalhadas — verifique as horas mensais do contrato.', l.contrato_id ? 'contrato' : 'novo_contrato')
 
-    if (!l.contrato_id) add(alertas, l, 'Sem contrato activo — calculado sem contrato.')
+    if (!l.contrato_id) add(alertas, l, 'Sem contrato activo — calculado sem contrato.', 'novo_contrato')
     if (l.sujeito_inss_utilizado === 'a_confirmar') add(alertas, l, 'Sujeição a INSS ainda por confirmar no cadastro.')
     if (l.dias_pagos === 0) add(alertas, l, 'Zero dias pagos neste mês.')
     else if (num(l.valor_liquido) === 0) add(alertas, l, 'Salário líquido igual a zero.')
@@ -1121,6 +1152,7 @@ const analisarFolha = async (tenantId, folhaId, linhas) => {
   faltam.rows.forEach(f => alertas.push({
     salario_id: null, funcionario_id: f.id, funcionario_nome: f.nome,
     mensagem: 'Funcionário activo com contrato que não está nesta folha (registado depois de a folha ser gerada).',
+    destino: 'cadastro', contrato_id: null,
   }))
 
   return { bloqueantes, alertas }

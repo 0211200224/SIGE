@@ -622,6 +622,11 @@ const registarPagamento = async (tenantId, userId, dados) => {
   let { cobranca_id } = dados
   if (!aluno_id || !valor) throw new Error('Aluno e valor são obrigatórios')
   if (!taxa_id) throw new Error('Tipo de cobrança é obrigatório')
+  // "Pago em" é o dia em que o dinheiro foi entregue (pode ser anterior ao dia do
+  // registo); sem ele assume-se hoje. Nunca no futuro.
+  const hoje = new Date().toISOString().split('T')[0]
+  const dataPag = data_pagamento || hoje
+  if (dataPag > hoje) throw new Error('A data de pagamento não pode ser futura')
 
   // Decomposição de IVA "congelada" no momento do registo -- nunca
   // recalculada depois, mesmo que a taxa ou a configuração da escola mudem.
@@ -702,7 +707,7 @@ const registarPagamento = async (tenantId, userId, dados) => {
       (escola_id, aluno_id, taxa_id, cobranca_id, valor, data_pagamento, metodo, referencia, numero_comprovativo, mes_referencia, observacoes, comprovativo_url, estado,
        numero_recibo, aprovado_por, aprovado_em, iva_aplicado, taxa_iva_aplicada, valor_base_tributavel, valor_iva)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmado', ?, ?, NOW(), ?, ?, ?, ?)`,
-    [tenantId, aluno_id, taxa_id || null, cobranca_id || null, fmt2(valor), data_pagamento || null, metodo || 'Dinheiro', referencia || null, numero_comprovativo || null, mes_referencia || null, observacoes || null, comprovativo_url || null,
+    [tenantId, aluno_id, taxa_id || null, cobranca_id || null, fmt2(valor), dataPag, metodo || 'Dinheiro', referencia || null, numero_comprovativo || null, mes_referencia || null, observacoes || null, comprovativo_url || null,
      numero_recibo, userId,
      decomposicaoIva.iva_aplicado, decomposicaoIva.taxa_iva_aplicada, decomposicaoIva.valor_base_tributavel, decomposicaoIva.valor_iva]
   )

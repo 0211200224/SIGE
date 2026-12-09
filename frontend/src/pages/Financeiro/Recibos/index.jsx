@@ -116,11 +116,12 @@ export default function Recibos() {
               <div className="flex justify-between"><span className="text-on-surface-variant">Matrícula</span><span className="font-mono">{detalhe.numero_matricula}</span></div>
               <div className="flex justify-between"><span className="text-on-surface-variant">Turma</span><span>{detalhe.turma_nome || '—'}</span></div>
               <div className="flex justify-between"><span className="text-on-surface-variant">Taxa</span><span>{detalhe.taxa_nome || 'Avulso'}</span></div>
-              <div className="flex justify-between"><span className="text-on-surface-variant">Mês Referência</span><span>{detalhe.mes_referencia || '—'}</span></div>
+              <div className="flex justify-between"><span className="text-on-surface-variant">Referente a (mês)</span><span>{detalhe.mes_referencia || '—'}</span></div>
               <div className="flex justify-between"><span className="text-on-surface-variant">Método</span><span>{detalhe.metodo}</span></div>
               {detalhe.referencia && <div className="flex justify-between"><span className="text-on-surface-variant">Comprovativo</span><span>{detalhe.referencia}</span></div>}
               <div className="flex justify-between"><span className="text-on-surface-variant">Confirmado por</span><span>{detalhe.aprovado_por_nome || '—'}</span></div>
-              <div className="flex justify-between"><span className="text-on-surface-variant">Data do pagamento</span><span>{fmtData(dataDe(detalhe))}</span></div>
+              <div className="flex justify-between"><span className="text-on-surface-variant">Pago em</span><span>{fmtData(dataDe(detalhe))}</span></div>
+              <div className="flex justify-between"><span className="text-on-surface-variant">Registado no sistema em</span><span>{detalhe.aprovado_em || detalhe.criado_em ? new Date(detalhe.aprovado_em || detalhe.criado_em).toLocaleString('pt-MZ') : '—'}</span></div>
               <div className="border-t border-outline-variant pt-3 flex justify-between items-center">
                 <span className="font-bold text-on-surface">Valor Total</span>
                 <span className="text-2xl font-bold text-green-600">{fmt(detalhe.valor)}</span>
