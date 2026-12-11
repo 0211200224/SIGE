@@ -16,7 +16,6 @@ const REGIMES_SALARIAIS = [
   { v: 'mensal', l: 'Mensal (salário fixo)' },
 ]
 const LABEL_VALOR = { mensal: 'Salário Mensal (MT) *', diario: 'Valor por Dia (MT) *', horario: 'Valor por Hora (MT) *' }
-const ROLES = ['professor', 'secretaria', 'financeiro', 'rh', 'pedagogico', 'outro']
 const ROLES_SISTEMA = PORTAIS_EQUIPA.map(p => ({ value: p.v, label: p.l }))
 const GENEROS = [{ v: 'M', l: 'Masculino' }, { v: 'F', l: 'Feminino' }, { v: 'outro', l: 'Outro' }]
 // No registo a escolha é obrigatória (nunca fica "a confirmar" por omissão):
@@ -313,16 +312,9 @@ export default function FuncionarioNovo() {
           <div className="bg-white rounded-xl border border-outline-variant p-5 shadow-sm">
             <h3 className="font-semibold text-on-surface mb-4 flex items-center gap-2">
               <span className="material-symbols-outlined text-primary text-[20px]">work</span>
-              Função
+              Cargo e departamento
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className={labelCls}>Função / Role</label>
-                <select name="role" value={form.role} onChange={handleChange} className={inputCls}>
-                  <option value="">Seleccionar</option>
-                  {ROLES.map(r => <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>)}
-                </select>
-              </div>
               <div>
                 <label className={labelCls}>Departamento</label>
                 <select name="departamento_id" value={form.departamento_id} onChange={handleChange} className={inputCls}>

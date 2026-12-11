@@ -107,6 +107,7 @@ const listarTurmas = async (tenantId, incluirInativos = false) => {
      LEFT JOIN grade_levels gl ON cg.grade_level_id = gl.id
      LEFT JOIN salas s ON cg.room_id = s.id
      LEFT JOIN aluno_matriculas am ON am.class_group_id = cg.id AND am.status NOT IN ('cancelado')
+       AND am.aluno_id NOT IN (SELECT id FROM alunos WHERE status IN ('inactivo','transferido','desistente'))
      WHERE cg.escola_id = ? ${incluirInativos ? '' : 'AND cg.activo = 1'}
      GROUP BY cg.id, gl.id, gl.nome, gl.nivel_ensino, s.nome
      ORDER BY cg.activo DESC, gl.ordem ASC, cg.nome ASC`,
@@ -120,7 +121,7 @@ const criarTurma = async (tenantId, dados) => {
   const r = await db.query(
     `INSERT INTO class_groups (escola_id, grade_level_id, room_id, nome, turno, capacidade, ano_lectivo, professor_director_id)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [tenantId, grade_level_id, room_id || null, nome, turno || 'Manhã', parseInt(capacidade) || 40, ano_lectivo, professor_director_id || null]
+    [tenantId, grade_level_id, room_id || null, nome, turno || 'Manhã', parseInt(capacidade) || 40, ano_lectivo || await anoDaEscola(tenantId), professor_director_id || null]
   )
   const id = r.rows[0].insertId
   const f = await db.query(
@@ -378,6 +379,70 @@ const reabrirPeriodo = async (tenantId, id) => {
   return { message: 'Período reaberto' }
 }
 
+// ─── ANO LECTIVO ─────────────────────────────────────────────────────────────
+// Quem fecha o ano é o Pedagógico. Ao encerrar: as turmas desse ano ficam
+// inactivas (nunca apagadas), os alunos saem delas (o histórico fica em
+// aluno_matriculas) e a escola passa ao ano seguinte. Sem turma, o aluno não
+// recebe cobranças novas até voltar a ser matriculado; as dívidas mantêm-se.
+const anoDaEscola = async (tenantId) => {
+  const r = await db.query('SELECT ano_lectivo FROM escolas WHERE id = ?', [tenantId])
+  return String(r.rows[0]?.ano_lectivo || '')
+}
+
+const estadoAnoLectivo = async (tenantId) => {
+  await fecharPeriodosVencidos(tenantId)
+  const ano = await anoDaEscola(tenantId)
+  const [turmas, alunos, abertos] = await Promise.all([
+    db.query('SELECT COUNT(*) AS n FROM class_groups WHERE escola_id = ? AND activo = 1 AND ano_lectivo <= ?', [tenantId, ano]),
+    db.query(
+      `SELECT COUNT(*) AS n FROM alunos a JOIN class_groups cg ON cg.id = a.class_group_id
+       WHERE a.escola_id = ? AND cg.ano_lectivo <= ? AND a.status IN ('activo','suspenso')`, [tenantId, ano]),
+    db.query("SELECT nome FROM periodos_lectivos WHERE escola_id = ? AND status = 'aberto' AND ano_lectivo <= ? ORDER BY tipo", [tenantId, ano]),
+  ])
+  return {
+    ano,
+    proximo: /^\d{4}$/.test(ano) ? String(Number(ano) + 1) : null,
+    turmas: Number(turmas.rows[0].n),
+    alunos: Number(alunos.rows[0].n),
+    periodos_abertos: abertos.rows.map(p => p.nome),
+  }
+}
+
+const encerrarAnoLectivo = async (tenantId, { ano } = {}) => {
+  const estado = await estadoAnoLectivo(tenantId)
+  const erro = (msg) => Object.assign(new Error(msg), { status: 409 })
+  // O ano vem do pedido para um duplo clique não encerrar dois anos seguidos.
+  if (String(ano) !== estado.ano) throw erro(`O ano lectivo em curso é ${estado.ano}. Actualize a página.`)
+  if (!estado.proximo) throw erro('O ano lectivo da escola não está no formato esperado (ex: 2026).')
+  if (estado.periodos_abertos.length) throw erro(`Feche primeiro os períodos abertos: ${estado.periodos_abertos.join(', ')}.`)
+
+  const client = await db.pool.connect()
+  try {
+    await client.query('BEGIN')
+    // Garante o histórico de quem está numa turma sem registo de matrícula.
+    await client.query(
+      `INSERT INTO aluno_matriculas (escola_id, aluno_id, class_group_id, ano_lectivo, status)
+       SELECT a.escola_id, a.id, cg.id, cg.ano_lectivo, 'activo'
+       FROM alunos a JOIN class_groups cg ON cg.id = a.class_group_id
+       WHERE a.escola_id = $1 AND cg.ano_lectivo <= $2 AND a.status IN ('activo','suspenso')
+         AND NOT EXISTS (SELECT 1 FROM aluno_matriculas m WHERE m.aluno_id = a.id AND m.class_group_id = cg.id AND m.status <> 'cancelado')`,
+      [tenantId, estado.ano])
+    await client.query(
+      `UPDATE alunos SET class_group_id = NULL
+       WHERE escola_id = $1 AND class_group_id IN (SELECT id FROM class_groups WHERE escola_id = $1 AND ano_lectivo <= $2)`,
+      [tenantId, estado.ano])
+    await client.query('UPDATE class_groups SET activo = 0 WHERE escola_id = $1 AND ano_lectivo <= $2', [tenantId, estado.ano])
+    await client.query('UPDATE escolas SET ano_lectivo = $2 WHERE id = $1', [tenantId, estado.proximo])
+    await client.query('COMMIT')
+  } catch (err) {
+    await client.query('ROLLBACK')
+    throw err
+  } finally {
+    client.release()
+  }
+  return { encerrado: estado.ano, ano: estado.proximo, turmas: estado.turmas, alunos: estado.alunos }
+}
+
 // ─── PLANOS CURRICULARES ──────────────────────────────────────────────────────
 const listarPlanosCurriculares = async (tenantId, { grade_level_id, ano_lectivo } = {}) => {
   let where = 'pc.escola_id = ?'
@@ -524,7 +589,7 @@ const obterPautaValidacao = async (tenantId, { class_group_id, disciplina_id, tr
   const alunos = await db.query(
     `SELECT a.id, a.nome, a.numero_matricula
      FROM aluno_matriculas am JOIN alunos a ON am.aluno_id = a.id
-     WHERE am.class_group_id = ? AND a.escola_id = ? AND am.status NOT IN ('cancelado')
+     WHERE am.class_group_id = ? AND a.escola_id = ? AND am.status NOT IN ('cancelado') AND a.status NOT IN ('inactivo','transferido','desistente')
      ORDER BY a.nome ASC`,
     [class_group_id, tenantId]
   )
@@ -706,7 +771,7 @@ const calcularResultados = async (tenantId, { class_group_id, periodo_id }) => {
   // 'activo'; antes so se procurava 'matriculado' e nenhum aluno entrava).
   const alunos = await db.query(
     `SELECT am.aluno_id, a.nome FROM aluno_matriculas am JOIN alunos a ON am.aluno_id = a.id
-     WHERE am.class_group_id = ? AND am.escola_id = ? AND am.status NOT IN ('cancelado')`,
+     WHERE am.class_group_id = ? AND am.escola_id = ? AND am.status NOT IN ('cancelado') AND a.status NOT IN ('inactivo','transferido','desistente')`,
     [class_group_id, tenantId]
   )
 
@@ -933,6 +998,7 @@ const alunosParaCertificado = async (tenantId, classe) => {
 }
 
 module.exports = {
+  estadoAnoLectivo, encerrarAnoLectivo,
   dadosCertificado, alunosParaCertificado,
   obterStats,
   listarClasses, criarClasse, atualizarClasse, removerClasse,

@@ -44,12 +44,18 @@ export default function SecretariaPortal() {
         <StatCard label="Turmas" value={stats?.total_turmas ?? '—'} icon="class" color="text-purple-600" bg="bg-purple-50" />
       </div>
 
-      {(stats?.alunos_suspensos > 0 || stats?.alunos_transferidos > 0) && (
+      {(stats?.alunos_suspensos > 0 || stats?.alunos_transferidos > 0 || stats?.alunos_inactivos > 0) && (
         <div className="flex gap-3 mb-6 flex-wrap">
           {stats?.alunos_suspensos > 0 && (
             <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 text-sm">
               <span className="material-symbols-outlined text-amber-600 text-[18px]">warning</span>
               <span className="text-amber-700 font-medium">{stats.alunos_suspensos} aluno(s) suspenso(s)</span>
+            </div>
+          )}
+          {stats?.alunos_inactivos > 0 && (
+            <div className="flex items-center gap-2 bg-gray-100 border border-gray-200 rounded-xl px-4 py-2.5 text-sm">
+              <span className="material-symbols-outlined text-gray-500 text-[18px]">person_off</span>
+              <span className="text-gray-700 font-medium">{stats.alunos_inactivos} aluno(s) inactivo(s)</span>
             </div>
           )}
           {stats?.alunos_transferidos > 0 && (

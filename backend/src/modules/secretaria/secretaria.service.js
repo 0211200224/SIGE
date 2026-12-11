@@ -8,11 +8,12 @@ const financeiroService = require('../financeiro/financeiro.service')
 // ─── STATS ────────────────────────────────────────────────────────────────────
 
 const obterStats = async (tenantId) => {
-  const [total, activos, suspensos, transferidos, novasMatriculas, docs, solicitacoes, turmas] = await Promise.all([
-    db.query("SELECT COUNT(*) AS n FROM alunos WHERE escola_id = ? AND status <> 'concluido'", [tenantId]),
+  const [total, activos, suspensos, transferidos, inactivos, novasMatriculas, docs, solicitacoes, turmas] = await Promise.all([
+    db.query("SELECT COUNT(*) AS n FROM alunos WHERE escola_id = ? AND status IN ('activo','suspenso')", [tenantId]),
     db.query("SELECT COUNT(*) AS n FROM alunos WHERE escola_id = ? AND status = 'activo'", [tenantId]),
     db.query("SELECT COUNT(*) AS n FROM alunos WHERE escola_id = ? AND status = 'suspenso'", [tenantId]),
     db.query("SELECT COUNT(*) AS n FROM alunos WHERE escola_id = ? AND status = 'transferido'", [tenantId]),
+    db.query("SELECT COUNT(*) AS n FROM alunos WHERE escola_id = ? AND status IN ('inactivo','desistente')", [tenantId]),
     db.query(
       "SELECT COUNT(*) AS n FROM aluno_matriculas WHERE escola_id = ? AND EXTRACT(YEAR FROM criado_em) = EXTRACT(YEAR FROM CURRENT_DATE)",
       [tenantId]
@@ -26,6 +27,7 @@ const obterStats = async (tenantId) => {
     alunos_activos: activos.rows[0].n,
     alunos_suspensos: suspensos.rows[0].n,
     alunos_transferidos: transferidos.rows[0].n,
+    alunos_inactivos: inactivos.rows[0].n,
     novas_matriculas: novasMatriculas.rows[0].n,
     documentos_pendentes: docs.rows[0].n,
     solicitacoes_pendentes: solicitacoes.rows[0].n,
@@ -53,8 +55,8 @@ const listarAlunos = async (tenantId, { search, status, class_group_id, grade_le
     params.push(s, s, s)
   }
   if (status) { where += ' AND a.status = ?'; params.push(status) }
-  // Ex-alunos só aparecem quando pesquisados ou filtrados por estado.
-  else if (!search) { where += " AND a.status <> 'concluido'" }
+  // Inactivos, transferidos e ex-alunos só aparecem quando pesquisados ou filtrados por estado.
+  else if (!search) { where += " AND a.status IN ('activo','suspenso')" }
   if (class_group_id) { where += ' AND a.class_group_id = ?'; params.push(class_group_id) }
   if (grade_level_id) { where += ' AND cg.grade_level_id = ?'; params.push(grade_level_id) }
   if (ano_lectivo) { where += ' AND a.ano_lectivo = ?'; params.push(ano_lectivo) }
@@ -361,6 +363,11 @@ const criarMatricula = async (tenantId, dados, userId) => {
     const e = new Error('Aluno já tem matrícula activa para este ano lectivo'); e.status = 409; throw e
   }
 
+  const destino = await db.query('SELECT activo FROM class_groups WHERE id = ? AND escola_id = ?', [class_group_id, tenantId])
+  if (!destino.rows[0] || !Number(destino.rows[0].activo)) {
+    const e = new Error('Esta turma está inactiva — escolha uma turma do ano lectivo em curso.'); e.status = 409; throw e
+  }
+
   const count = await db.query('SELECT COUNT(*) AS n FROM aluno_matriculas WHERE escola_id = ?', [tenantId])
   const seq = String(Number(count.rows[0].n) + 1).padStart(5, '0')
   const numero_matricula = `MAT-${ano_lectivo}-${seq}`
@@ -434,6 +441,7 @@ const listarTurmasSecretaria = async (tenantId, filtros = {}) => {
      LEFT JOIN grade_levels gl ON cg.grade_level_id = gl.id
      LEFT JOIN salas s ON cg.room_id = s.id
      LEFT JOIN aluno_matriculas am ON am.class_group_id = cg.id AND am.status NOT IN ('cancelado')
+       AND am.aluno_id NOT IN (SELECT id FROM alunos WHERE status IN ('inactivo','transferido','desistente'))
      WHERE ${where}
      GROUP BY cg.id, gl.id, gl.nome, gl.nivel_ensino, s.nome
      ORDER BY gl.ordem ASC, cg.nome ASC`,
@@ -699,6 +707,7 @@ const obterRelatorio = async (tenantId, tipo, filtros = {}) => {
        LEFT JOIN grade_levels gl ON cg.grade_level_id = gl.id
        LEFT JOIN aluno_matriculas am ON am.class_group_id = cg.id
          AND am.status NOT IN ('cancelado')
+         AND am.aluno_id NOT IN (SELECT id FROM alunos WHERE status IN ('inactivo','transferido','desistente'))
          ${ano_lectivo ? 'AND am.ano_lectivo = ?' : ''}
        WHERE cg.escola_id = ? AND cg.activo = 1
        GROUP BY cg.id, gl.id, gl.nome, cg.turno

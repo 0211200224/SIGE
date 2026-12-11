@@ -5,7 +5,6 @@ import PageHeader from '../../../components/ui/PageHeader'
 import { useVoltar } from '../../../hooks/useNavegacao'
 import { BANCOS_MZ, validarContaPagamento } from '../../../services/rhConstantes'
 
-const ROLES = ['professor', 'secretaria', 'financeiro', 'rh', 'pedagogico', 'outro']
 const GENEROS = [{ v: 'M', l: 'Masculino' }, { v: 'F', l: 'Feminino' }, { v: 'outro', l: 'Outro' }]
 const ESTADOS_CIVIS = ['solteiro', 'casado', 'divorciado', 'viuvo', 'uniao_de_facto']
 const ESTADOS = ['activo', 'inactivo', 'suspenso']
@@ -260,13 +259,6 @@ export default function FuncionarioEditar() {
             <div>
               <label className={labelCls}>Nº Funcionário</label>
               <input name="numero_funcionario" value={form.numero_funcionario} onChange={handleChange} placeholder="Ex: FUNC-001" className={inputCls} />
-            </div>
-            <div>
-              <label className={labelCls}>Função / Role</label>
-              <select name="role" value={form.role} onChange={handleChange} className={inputCls}>
-                <option value="">Seleccionar</option>
-                {ROLES.map(r => <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>)}
-              </select>
             </div>
             <div>
               <label className={labelCls}>Departamento</label>

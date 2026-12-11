@@ -83,6 +83,50 @@ function ModalPeriodo({ inicial, onClose, onSaved }) {
   )
 }
 
+// Fim do ano: turmas ficam inactivas, alunos saem delas e a escola passa ao ano seguinte.
+function AnoLectivo() {
+  const toast = useToast()
+  const confirmar = useConfirm()
+  const [estado, setEstado] = useState(null)
+  const [aEncerrar, setAEncerrar] = useState(false)
+
+  useEffect(() => { api.get('/pedagogico/ano-lectivo').then(r => setEstado(r.data)).catch(() => {}) }, [])
+  if (!estado?.proximo) return null
+  const abertos = estado.periodos_abertos
+
+  const encerrar = async () => {
+    const ok = await confirmar({
+      title: `Encerrar o ano lectivo ${estado.ano}?`,
+      body: `${estado.turmas} turma(s) ficam inactivas e ${estado.alunos} aluno(s) saem delas. Nada é apagado: o histórico, as notas e as dívidas mantêm-se. A escola passa para ${estado.proximo} e os alunos precisam de nova matrícula. Esta acção não se desfaz no sistema.`,
+      danger: true, confirmLabel: `Encerrar ${estado.ano}`,
+    })
+    if (!ok) return
+    setAEncerrar(true)
+    try {
+      await api.post('/pedagogico/ano-lectivo/encerrar', { ano: estado.ano })
+      toast.success(`Ano ${estado.ano} encerrado. A escola está agora em ${estado.proximo}.`)
+      window.location.reload()
+    } catch (err) { toast.error(err.message); setAEncerrar(false) }
+  }
+
+  return (
+    <div className="bg-white rounded-xl border border-outline-variant shadow-sm p-5 mb-5 flex items-center gap-4 flex-wrap">
+      <span className="material-symbols-outlined text-primary text-2xl">event_repeat</span>
+      <div className="flex-1 min-w-0">
+        <h3 className="font-bold text-on-surface">Ano lectivo em curso: {estado.ano}</h3>
+        <p className="text-xs text-on-surface-variant mt-0.5">
+          {estado.turmas} turma(s) activa(s), {estado.alunos} aluno(s).
+          {abertos.length > 0 && <> Para encerrar, feche primeiro: <b>{abertos.join(', ')}</b>.</>}
+        </p>
+      </div>
+      <button onClick={encerrar} disabled={aEncerrar || abertos.length > 0}
+        className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg border border-red-300 text-red-700 hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed">
+        <span className="material-symbols-outlined text-[16px]">archive</span>Encerrar ano lectivo
+      </button>
+    </div>
+  )
+}
+
 export default function Periodos() {
   const toast = useToast()
   const confirmar = useConfirm()
@@ -120,7 +164,7 @@ export default function Periodos() {
   }
 
   const fmtData = d => d ? new Date(d).toLocaleDateString('pt-MZ') : '—'
-  const anos = Array.from({ length: 5 }, (_, i) => String(new Date().getFullYear() - i))
+  const anos = Array.from({ length: 6 }, (_, i) => String(new Date().getFullYear() + 1 - i))
 
   return (
     <div className="p-4 sm:p-6 max-w-5xl mx-auto">
@@ -131,6 +175,8 @@ export default function Periodos() {
           </button>
         }
       />
+
+      <AnoLectivo />
 
       {modal !== null && <ModalPeriodo inicial={modal} onClose={() => setModal(null)} onSaved={() => { setModal(null); load() }} />}
 

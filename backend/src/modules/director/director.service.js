@@ -49,7 +49,7 @@ const dashboardExecutivo = async (tenantId) => {
     matriculas, transferencias, utilizadores,
   ] = await Promise.all([
     // Académicos
-    db.query("SELECT COUNT(*) AS total FROM alunos WHERE escola_id = ? AND status <> 'concluido'", [tenantId]),
+    db.query("SELECT COUNT(*) AS total FROM alunos WHERE escola_id = ? AND status IN ('activo','suspenso')", [tenantId]),
     db.query('SELECT COUNT(*) AS total FROM class_groups WHERE escola_id = ? AND activo = 1', [tenantId]),
     calcularAprovacaoReprovacao(tenantId),
     db.query(`

@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import { useAoVivo } from '../../../hooks/useAoVivo'
 import { api } from '../../../services/api'
 import PageHeader from '../../../components/ui/PageHeader'
 
@@ -13,12 +14,12 @@ export default function EstudantePerfil() {
   const [perfil, setPerfil] = useState(null)
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
+  useAoVivo(() => {
     api.get('/estudante/perfil')
       .then(r => setPerfil(r.data))
       .catch(() => {})
       .finally(() => setLoading(false))
-  }, [])
+  })
 
   if (loading) {
     return (

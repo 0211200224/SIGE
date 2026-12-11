@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useAoVivo } from '../../../hooks/useAoVivo'
 import {
   ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar,
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, BarChart, Bar, ReferenceLine,
@@ -70,7 +71,7 @@ export default function EstudanteDesempenho() {
   const [dados, setDados] = useState(null)
   const [erro, setErro] = useState('')
 
-  useEffect(() => {
+  useAoVivo(() => {
     if (new URLSearchParams(window.location.search).has('demo')) { setDados(MOCK_DESEMPENHO); return }
     api.get('/estudante/desempenho')
       .then(r => {
@@ -79,7 +80,7 @@ export default function EstudanteDesempenho() {
         setDados({ ...d, trimestreActual: Math.max(1, ...d.notas.map(n => Number(n.trimestre))) })
       })
       .catch(() => setErro('Não foi possível carregar a ficha de desempenho.'))
-  }, [])
+  })
 
   if (erro) return <div className="p-6 max-w-3xl mx-auto"><EmptyState icon="error" title="Ficha indisponível" description={erro} action={null} /></div>
   if (!dados) {

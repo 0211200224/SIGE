@@ -43,6 +43,9 @@ router.get('/professores', c.listarProfessores)
 router.get('/professores/completo', c.listarProfessoresCompleto)
 
 // Períodos lectivos
+router.get('/ano-lectivo', requireRole('pedagogico', 'director'), c.estadoAnoLectivo)
+router.post('/ano-lectivo/encerrar', requireRole('pedagogico', 'director'), c.encerrarAnoLectivo)
+
 router.get('/periodos', c.listarPeriodos)
 router.post('/periodos', c.criarPeriodo)
 router.put('/periodos/:id', c.atualizarPeriodo)

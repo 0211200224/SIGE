@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import { useAoVivo } from '../../../hooks/useAoVivo'
 import { api } from '../../../services/api'
 import PageHeader from '../../../components/ui/PageHeader'
 import EmptyState from '../../../components/ui/EmptyState'
@@ -8,12 +9,12 @@ export default function EstudantePresencas() {
   const [loading, setLoading] = useState(true)
   const [filtro, setFiltro] = useState('todas')
 
-  useEffect(() => {
+  useAoVivo(() => {
     api.get('/estudante/presencas')
       .then(r => setPresencas(r.data || []))
       .catch(() => {})
       .finally(() => setLoading(false))
-  }, [])
+  })
 
   const total = presencas.length
   const presentes = presencas.filter(p => p.presente).length

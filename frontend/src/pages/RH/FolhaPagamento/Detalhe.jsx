@@ -913,7 +913,7 @@ export default function FolhaDetalhe() {
                         </td>
                         <td className="px-4 py-3 text-right font-mono text-xs text-on-surface-variant whitespace-nowrap">
                           {fmt(l.valor_dia)} × {parseFloat(l.dias_pagos) || 0}
-                          <p className="text-[10px] uppercase">{l.regime_salarial === 'mensal' ? 'mensal' : l.regime_salarial === 'horario' ? 'por hora' : 'diário'}</p>
+                          <p className="text-[10px] uppercase">{l.regime_salarial === 'mensal' ? 'mensal' : l.regime_salarial === 'horario' ? 'por hora' : 'diário'}{l.tipo_contrato ? ` · ${l.tipo_contrato.replace(/_/g, ' ')}` : ''}</p>
                         </td>
                         <td className="px-4 py-3 text-right font-mono text-on-surface">{fmt(l.valor_bruto)}</td>
                         <td className="px-4 py-3 text-right font-mono">

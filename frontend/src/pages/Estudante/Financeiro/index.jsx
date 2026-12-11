@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import { useAoVivo } from '../../../hooks/useAoVivo'
 import { Link } from 'react-router-dom'
 import { api } from '../../../services/api'
 import PageHeader from '../../../components/ui/PageHeader'
@@ -16,12 +17,12 @@ export default function EstudanteFinanceiro() {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
+  useAoVivo(() => {
     api.get('/estudante/financeiro')
       .then(r => setData(r.data))
       .catch(() => {})
       .finally(() => setLoading(false))
-  }, [])
+  })
 
   // Recibos: por omissão data do pagamento, mais recente primeiro (antes do return antecipado)
   const ordRecibos = useOrdenacao(data?.recibos || [], {

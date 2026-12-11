@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import { useAoVivo } from '../../hooks/useAoVivo'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import PageHeader from '../../components/ui/PageHeader'
@@ -21,7 +22,7 @@ export default function EstudantePortal() {
   const [financeiro, setFinanceiro] = useState(null)
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
+  useAoVivo(() => {
     Promise.all([
       api.get('/estudante/perfil'),
       api.get('/estudante/notas'),
@@ -33,7 +34,7 @@ export default function EstudantePortal() {
       setPresencas(pr.data || [])
       setFinanceiro(f.data)
     }).catch(() => {}).finally(() => setLoading(false))
-  }, [])
+  })
 
   // Médias pela regra única (ACS/AP por trimestre; anual = média dos
   // trimestres). Média geral = média das médias anuais das disciplinas.

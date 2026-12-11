@@ -105,8 +105,15 @@ const eliminarCargo = async (tenantId, id) => {
 
 const listar = async (tenantId, filters = {}) => {
   const { departamento_id, estado, cargo_id, nome } = filters
-  let sql = `SELECT f.*, d.nome AS departamento_nome, c.nome AS cargo_nome
+  // Tipo, regime e valor vêm do contrato activo (o cadastro antigo não os tem).
+  let sql = `SELECT f.*, d.nome AS departamento_nome, c.nome AS cargo_nome,
+                    ct.tipo AS contrato_tipo, ct.regime_salarial AS contrato_regime, ct.salario AS contrato_salario
              FROM funcionarios f
+             LEFT JOIN LATERAL (
+               SELECT tipo, regime_salarial, salario FROM contratos
+               WHERE funcionario_id = f.id AND escola_id = f.escola_id AND estado = 'activo'
+               ORDER BY data_inicio DESC LIMIT 1
+             ) ct ON TRUE
              LEFT JOIN departamentos d ON f.departamento_id = d.id
              LEFT JOIN cargos c ON f.cargo_id = c.id
              WHERE f.escola_id = ?`
@@ -1163,7 +1170,7 @@ const obterFolha = async (tenantId, id) => {
   if (!folha.rows[0]) return null
   const r = await db.query(
     `SELECT s.*, f.nome AS funcionario_nome, f.bi AS funcionario_bi, f.cargo_id, f.departamento_id,
-            c.nome AS cargo_nome, ct.salario AS salario_contrato,
+            c.nome AS cargo_nome, ct.salario AS salario_contrato, ct.tipo AS tipo_contrato,
             f.metodo_pagamento AS cadastro_metodo, f.banco AS cadastro_banco, f.conta_bancaria AS cadastro_conta
      FROM salarios s
      JOIN funcionarios f ON s.funcionario_id = f.id

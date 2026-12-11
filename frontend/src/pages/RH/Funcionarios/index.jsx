@@ -102,9 +102,11 @@ export default function Funcionarios() {
                     <p className="text-on-surface">{f.cargo_nome || f.role || '—'}</p>
                     <p className="text-xs text-on-surface-variant">{f.departamento_nome || '—'}</p>
                   </td>
-                  <td className="px-4 py-3 text-on-surface-variant">{f.tipo_contrato || '—'}</td>
+                  <td className="px-4 py-3 text-on-surface-variant">{(f.contrato_tipo || f.tipo_contrato || '').replace(/_/g, ' ') || 'Sem contrato'}</td>
                   <td className="px-4 py-3 font-mono text-on-surface">
-                    {f.salario_base ? `${parseFloat(f.salario_base).toLocaleString('pt-MZ')} MT` : '—'}
+                    {(f.contrato_salario || f.salario_base)
+                      ? `${parseFloat(f.contrato_salario || f.salario_base).toLocaleString('pt-MZ')} MT${f.contrato_regime === 'horario' ? '/h' : f.contrato_regime === 'diario' ? '/dia' : ''}`
+                      : '—'}
                   </td>
                   <td className="px-4 py-3">
                     <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${ESTADO_BADGE[f.estado] || 'bg-gray-100 text-gray-600'}`}>

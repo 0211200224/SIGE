@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import { useAoVivo } from '../../../hooks/useAoVivo'
 import { api } from '../../../services/api'
 import PageHeader from '../../../components/ui/PageHeader'
 import EmptyState from '../../../components/ui/EmptyState'
@@ -21,12 +22,12 @@ export default function EstudanteNotas() {
   const [loading, setLoading] = useState(true)
   const [trimestre, setTrimestre] = useState('todos')
 
-  useEffect(() => {
+  useAoVivo(() => {
     api.get('/estudante/notas')
       .then(r => setNotas(r.data || []))
       .catch(() => {})
       .finally(() => setLoading(false))
-  }, [])
+  })
 
   // Por disciplina: ACS 1, ACS 2, Média ACS, AP e Média de cada trimestre + média anual
   const disciplinas = agruparPorDisciplina(notas)

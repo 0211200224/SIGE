@@ -52,6 +52,10 @@ exports.atualizarPeriodo = h(async (req, res) => res.json({ data: await svc.atua
 exports.fecharPeriodo = h(async (req, res) => res.json(await svc.fecharPeriodo(tid(req), req.params.id)))
 exports.reabrirPeriodo = h(async (req, res) => res.json(await svc.reabrirPeriodo(tid(req), req.params.id)))
 
+// ANO LECTIVO
+exports.estadoAnoLectivo = h(async (req, res) => res.json({ data: await svc.estadoAnoLectivo(tid(req)) }))
+exports.encerrarAnoLectivo = h(async (req, res) => res.json({ data: await svc.encerrarAnoLectivo(tid(req), req.body) }))
+
 // PLANOS CURRICULARES
 exports.listarPlanosCurriculares = h(async (req, res) => res.json({ data: await svc.listarPlanosCurriculares(tid(req), req.query) }))
 exports.criarPlanoCurricular = h(async (req, res) => res.status(201).json({ data: await svc.criarPlanoCurricular(tid(req), req.body) }))

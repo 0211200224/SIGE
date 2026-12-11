@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useRef } from 'react'
+import { useAoVivo } from '../../../hooks/useAoVivo'
 import { api } from '../../../services/api'
 import PageHeader from '../../../components/ui/PageHeader'
 import { mediaAnual, FORMULA_TEXTO } from '../../../utils/avaliacao'
@@ -24,12 +25,12 @@ export default function EstudanteBoletim() {
   const [loading, setLoading] = useState(true)
   const printRef = useRef(null)
 
-  useEffect(() => {
+  useAoVivo(() => {
     api.get('/estudante/boletim')
       .then(r => setBoletim(r.data))
       .catch(() => {})
       .finally(() => setLoading(false))
-  }, [])
+  })
 
   const handlePrint = () => window.print()
 
