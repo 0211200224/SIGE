@@ -72,6 +72,7 @@ import ProfessorPresencas from './pages/Professor/Presencas/index'
 import ProfessorPautas from './pages/Professor/Pautas/index'
 
 import FinanceiroLayout from './pages/Financeiro/FinanceiroLayout'
+import Despesas from './pages/Financeiro/Despesas/index'
 import FinanceiroPortal from './pages/Financeiro/Portal'
 import PesquisarAluno from './pages/Financeiro/PesquisarAluno/index'
 import FichaAluno from './pages/Financeiro/FichaAluno/index'
@@ -250,6 +251,7 @@ export default function App() {
             <Route path="/financeiro" element={<FinanceiroLayout />}>
               <Route index element={<FinanceiroPortal />} />
               <Route path="pesquisar" element={<PesquisarAluno />} />
+              <Route path="despesas" element={<Despesas />} />
               <Route path="aluno/:id" element={<FichaAluno />} />
               <Route path="contas" element={<ContasAlunos />} />
               <Route path="taxas" element={<Taxas />} />

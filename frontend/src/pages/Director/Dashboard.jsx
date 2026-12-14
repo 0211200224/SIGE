@@ -6,6 +6,7 @@ import { api } from '../../services/api'
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+import Resultado from '../Financeiro/Despesas/Resultado'
 const fmtNum = (v) => Number(v || 0).toLocaleString('pt-MZ')
 const fmtMT  = (v) => Number(v || 0).toLocaleString('pt-MZ', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
 const MESES_CURTOS = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez']
@@ -313,6 +314,14 @@ export default function DashboardExecutivo() {
 
       {/* ── FINANÇAS DO PERÍODO ─────────────────────────────────── */}
       <ResumoPeriodo {...resumoPeriodo} />
+
+      {/* ── RESULTADO: recebido − despesas − salários ───────────── */}
+      <div>
+        <div className="flex justify-end mb-1">
+          <Link to="/financeiro/despesas" className="text-xs text-primary hover:underline">Ver despesas</Link>
+        </div>
+        <Resultado ano={new Date().getFullYear()} mes={new Date().getMonth() + 1} />
+      </div>
 
       {/* ── KPIs ────────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 gap-4">

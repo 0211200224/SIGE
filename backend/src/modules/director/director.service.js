@@ -456,7 +456,7 @@ const decidirSolicitacao = async (tenantId, id, estado, observacao) => {
 const listarAuditoria = async (tenantId, filters = {}) => {
   const { modulo, utilizador_id, data_inicio, data_fim, limit = 100 } = filters
   let sql = `
-    SELECT al.*, u.nome AS utilizador_nome_atual
+    SELECT al.*, COALESCE(al.utilizador_nome, u.nome, 'Sistema') AS utilizador_nome
     FROM auditoria_log al
     LEFT JOIN utilizadores u ON al.utilizador_id = u.id
     WHERE al.escola_id = ?

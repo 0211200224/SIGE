@@ -1,8 +1,13 @@
 const svc = require('./financeiro.service')
+const despesas = require('./despesas.service')
 const h = (fn) => async (req, res, next) => { try { await fn(req, res, next) } catch (err) { next(err) } }
 const tid = (req) => req.user.escola_id || req.user.tenant_id
 
 module.exports = {
+  listarDespesas:      h(async (req, res) => res.json(await despesas.listar(tid(req), req.query))),
+  resumoDespesas:      h(async (req, res) => res.json(await despesas.resumo(tid(req), req.query))),
+  criarDespesa:        h(async (req, res) => res.status(201).json(await despesas.criar(tid(req), req.user.id, req.body))),
+  anularDespesa:       h(async (req, res) => res.json(await despesas.anular(tid(req), req.user.id, req.params.id, req.body.motivo))),
   resumoPeriodo:       h(async (req, res) => res.json(await svc.resumoPeriodo(tid(req), req.query))),
   obterStats:          h(async (req, res) => res.json(await svc.obterStats(tid(req)))),
 

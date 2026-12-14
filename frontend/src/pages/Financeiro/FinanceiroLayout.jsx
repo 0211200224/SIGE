@@ -13,6 +13,7 @@ const ITEMS = [
   { section: 'Controlo' },
   { path: '/financeiro/dividas', icon: 'money_off', label: 'Dívidas' },
   { path: '/financeiro/bolsas', icon: 'school', label: 'Bolsas e Descontos' },
+  { path: '/financeiro/despesas', icon: 'shopping_cart', label: 'Despesas e Resultado' },
   { path: '/financeiro/fecho', icon: 'lock_clock', label: 'Fecho Financeiro' },
   { section: 'Análise' },
   { path: '/financeiro/relatorios', icon: 'bar_chart', label: 'Relatórios' },

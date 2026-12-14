@@ -1,4 +1,5 @@
 const db = require('../../config/database')
+const { verificarRepetido } = require('./periodicidade')
 const iva = require('./ivaEngine')
 const { registarAuditoria } = require('../../utils/auditoria')
 const { notificarPapeis } = require('../../utils/notificacoes')
@@ -631,7 +632,7 @@ const registarPagamento = async (tenantId, userId, dados) => {
   // Decomposição de IVA "congelada" no momento do registo -- nunca
   // recalculada depois, mesmo que a taxa ou a configuração da escola mudem.
   const [taxa, cfgIva] = await Promise.all([
-    db.query('SELECT valor, valor_variavel, sujeito_iva FROM taxas WHERE id = ? AND escola_id = ?', [taxa_id, tenantId]),
+    db.query('SELECT nome, valor, valor_variavel, periodicidade, sujeito_iva FROM taxas WHERE id = ? AND escola_id = ?', [taxa_id, tenantId]),
     obterConfiguracaoIva(tenantId),
   ])
   if (!taxa.rows[0]) throw new Error('Tipo de cobrança não encontrado')
@@ -641,6 +642,9 @@ const registarPagamento = async (tenantId, userId, dados) => {
     ivaActivo: cfgIva.iva_activo,
     taxaIva: cfgIva.taxa_iva,
   })
+
+  // Nunca o mesmo pagamento duas vezes no mesmo período (mês, ano, etc.).
+  await verificarRepetido({ tenantId, alunoId: aluno_id, taxa: taxa.rows[0], taxaId: taxa_id, valor, mesReferencia: mes_referencia, dataPagamento: dataPag })
 
   // Ligação automática à cobrança em aberto -- não é preciso escolher à mão
   // qual cobrança este pagamento resolve, desde que aluno+taxa+mês
@@ -661,6 +665,7 @@ const registarPagamento = async (tenantId, userId, dados) => {
   if (!cobranca_id && !taxa.rows[0].valor_variavel) {
     const abertaAntiga = await db.query(
       `SELECT id FROM cobrancas WHERE escola_id = ? AND aluno_id = ? AND taxa_id = ? AND status IN ('pendente','vencido','parcial')
+         ${mes_referencia ? 'AND mes_referencia IS NULL' : ''}
        ORDER BY data_vencimento ASC NULLS LAST, id ASC LIMIT 1`,
       [tenantId, aluno_id, taxa_id]
     )

@@ -3,6 +3,7 @@ const router = express.Router()
 const ctrl = require('./financeiro.controller')
 const authMiddleware = require('../../middleware/auth')
 const tenantMiddleware = require('../../middleware/tenant')
+const requireRole = require('../../middleware/role')
 
 router.use(authMiddleware, tenantMiddleware)
 
@@ -20,6 +21,13 @@ router.get('/planos-propinas', ctrl.listarPlanosPropinas)
 router.post('/planos-propinas', ctrl.criarPlanoPropinas)
 router.put('/planos-propinas/:id', ctrl.atualizarPlanoPropinas)
 router.post('/planos-propinas/:id/gerar', ctrl.gerarCobrancasDoPlano)
+
+// Despesas e resultado
+const soFinanceiro = requireRole('financeiro', 'director')
+router.get('/despesas', soFinanceiro, ctrl.listarDespesas)
+router.get('/despesas/resumo', soFinanceiro, ctrl.resumoDespesas)
+router.post('/despesas', soFinanceiro, ctrl.criarDespesa)
+router.patch('/despesas/:id/anular', soFinanceiro, ctrl.anularDespesa)
 
 // Taxas (tipos de cobrança)
 router.get('/taxas', ctrl.listarTaxas)

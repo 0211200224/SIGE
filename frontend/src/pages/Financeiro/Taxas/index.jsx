@@ -5,12 +5,18 @@ import { useConfirm } from '../../../contexts/ConfirmContext'
 import PageHeader from '../../../components/ui/PageHeader'
 import EmptyState from '../../../components/ui/EmptyState'
 
-const PERIODOS = ['única', 'mensal', 'trimestral', 'anual']
+const PERIODOS = ['mensal', 'semanal', 'trimestral', 'anual', 'única', 'avulsa']
+const PERIODO_LABEL = {
+  mensal: 'Mensal — uma vez por mês', semanal: 'Semanal — uma vez por semana', trimestral: 'Trimestral — uma vez por trimestre',
+  anual: 'Anual — uma vez por ano', 'única': 'Única — só uma vez por aluno', avulsa: 'Avulsa — sempre que for preciso (sem limite)',
+}
 const PERIODO_BADGE = {
   'única': 'bg-purple-100 text-purple-700',
   mensal: 'bg-blue-100 text-blue-700',
   trimestral: 'bg-teal-100 text-teal-700',
   anual: 'bg-green-100 text-green-700',
+  semanal: 'bg-cyan-100 text-cyan-700',
+  avulsa: 'bg-gray-100 text-gray-600',
 }
 
 const CATEGORIAS = [
@@ -166,7 +172,7 @@ export default function TiposCobranca() {
             <div>
               <label className="block text-xs font-medium text-on-surface-variant mb-1.5">Periodicidade</label>
               <select value={form.periodicidade} onChange={e => set('periodicidade', e.target.value)} className={inputCls}>
-                {PERIODOS.map(p => <option key={p}>{p}</option>)}
+                {PERIODOS.map(p => <option key={p} value={p}>{PERIODO_LABEL[p]}</option>)}
               </select>
             </div>
             <div>

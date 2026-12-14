@@ -26,6 +26,7 @@ export default function FinanceiroPortal() {
     { path: '/financeiro/dividas', icon: 'money_off', label: 'Dívidas', desc: 'Alunos com cobranças em atraso', color: 'bg-red-500' },
     { path: '/financeiro/bolsas', icon: 'school', label: 'Bolsas e Descontos', desc: 'Gerir bolsas e isenções', color: 'bg-purple-500', badge: stats?.bolsas_pendentes },
     { path: '/financeiro/recibos', icon: 'receipt', label: 'Recibos', desc: 'Emitir e consultar recibos', color: 'bg-teal-500' },
+    { path: '/financeiro/despesas', icon: 'shopping_cart', label: 'Despesas e Resultado', desc: 'Gastos, salários e o que sobra', color: 'bg-rose-500' },
     { path: '/financeiro/fecho', icon: 'lock_clock', label: 'Fecho Financeiro', desc: 'Fechar períodos financeiros', color: 'bg-gray-600' },
     { path: '/financeiro/relatorios', icon: 'bar_chart', label: 'Relatórios', desc: 'Receitas por categoria e tipo', color: 'bg-orange-500' },
   ]
