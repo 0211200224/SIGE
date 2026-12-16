@@ -11,7 +11,7 @@ services:
       - key: JWT_SECRET
         sync: false
       - key: JWT_EXPIRES_IN
-        value: 7d
+        value: 12h
       - key: FRONTEND_URL
         sync: false
       - key: NODE_ENV

@@ -1,6 +1,6 @@
 const BASE = import.meta.env.VITE_API_URL || 'http://localhost:3001/api'
 
-const getToken = () => localStorage.getItem('sige_token')
+const getToken = () => sessionStorage.getItem('sige_token')
 
 const headers = () => ({
   'Content-Type': 'application/json',
@@ -9,6 +9,11 @@ const headers = () => ({
 
 const handleResponse = async (res) => {
   const data = await res.json()
+  // Sessão expirada ou revogada: volta ao início de sessão em vez de ecrãs vazios.
+  if (res.status === 401 && getToken() && !res.url.includes('/auth/login')) {
+    sessionStorage.removeItem('sige_token'); sessionStorage.removeItem('sige_user')
+    window.location.assign('/login')
+  }
   if (!res.ok) throw new Error(data.error || data.message || 'Erro na requisição')
   return data
 }

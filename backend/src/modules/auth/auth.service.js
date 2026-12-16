@@ -54,7 +54,7 @@ const login = async (codigo, password) => {
   const token = jwt.sign(
     { id: user.id, email: user.email, role: user.role, portais, tenant_id: user.escola_id },
     process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+    { expiresIn: process.env.JWT_EXPIRES_IN || '12h' }
   )
 
   // Portal onde entrar: o do código usado. Entrada por email não indica
@@ -71,7 +71,7 @@ const refresh = async (userPayload) => {
   const token = jwt.sign(
     { id: userPayload.id, email: userPayload.email, role: userPayload.role, portais, tenant_id: userPayload.tenant_id },
     process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+    { expiresIn: process.env.JWT_EXPIRES_IN || '12h' }
   )
   return { token }
 }
