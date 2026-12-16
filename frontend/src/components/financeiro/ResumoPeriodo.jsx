@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { api } from '../../services/api'
 
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
-const fmt = (v) => `${Number(v || 0).toLocaleString('pt-MZ', { minimumFractionDigits: 2 })} MT`
+const OCULTO = '••••••'
+const fmtReal = (v) => `${Number(v || 0).toLocaleString('pt-MZ', { minimumFractionDigits: 2 })} MT`
 
 export const nomePeriodo = (ano, mes) => (mes ? `${MESES[mes - 1]} ${ano}` : `Ano ${ano}`)
 
@@ -25,7 +26,7 @@ export function useResumoPeriodo() {
   return { periodo, setPeriodo, resumo, erro }
 }
 
-function Comparacao({ actual, anterior, rotulo }) {
+function Comparacao({ actual, anterior, rotulo, fmt }) {
   if (!anterior) return <span>{rotulo}: {fmt(0)}</span>
   const v = Math.round(((actual - anterior) / anterior) * 100)
   return (
@@ -47,7 +48,10 @@ function Cartao({ titulo, valor, cor, icon, children }) {
   )
 }
 
-export default function ResumoPeriodo({ periodo, setPeriodo, resumo, erro }) {
+// `privado`: os valores só aparecem depois de carregar no olho (usado no painel
+// do director). Sem `privado`, mostra sempre (portal do Financeiro).
+export default function ResumoPeriodo({ periodo, setPeriodo, resumo, erro, privado = false, ver = true, setVer }) {
+  const fmt = (v) => (privado && !ver ? OCULTO : fmtReal(v))
   const hoje = new Date()
   const anos = resumo?.anos || [...new Set([periodo.ano, hoje.getFullYear()])]
   const rotuloAnterior = periodo.mes ? 'mês anterior' : 'ano anterior'
@@ -58,7 +62,15 @@ export default function ResumoPeriodo({ periodo, setPeriodo, resumo, erro }) {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <h2 className="text-sm font-semibold text-on-surface uppercase tracking-wide">Finanças — {nomePeriodo(periodo.ano, periodo.mes)}</h2>
+        <h2 className="text-sm font-semibold text-on-surface uppercase tracking-wide flex items-center gap-2">
+          Finanças — {nomePeriodo(periodo.ano, periodo.mes)}
+          {privado && (
+            <button onClick={() => setVer(v => !v)} title={ver ? 'Ocultar valores' : 'Mostrar valores'} aria-label={ver ? 'Ocultar valores' : 'Mostrar valores'}
+              className="p-1 rounded-lg text-on-surface-variant hover:bg-surface-container normal-case">
+              <span className="material-symbols-outlined text-[20px]">{ver ? 'visibility_off' : 'visibility'}</span>
+            </button>
+          )}
+        </h2>
         <div className="flex flex-wrap items-center gap-2">
           {[['Este mês', esteMes, hoje.getMonth() + 1], ['Este ano', esteAno, null]].map(([l, activo, mes]) => (
             <button key={l} onClick={() => setPeriodo({ ano: hoje.getFullYear(), mes })}
@@ -79,17 +91,24 @@ export default function ResumoPeriodo({ periodo, setPeriodo, resumo, erro }) {
       {erro ? (
         <p className="text-sm text-red-600 bg-red-50 rounded-xl px-4 py-3">{erro}</p>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <Cartao titulo="Recebido" icon="payments" cor="text-green-700" valor={resumo ? fmt(resumo.periodo.recebido) : '…'}>
             {resumo && <>
-              <p><Comparacao actual={resumo.periodo.recebido} anterior={resumo.anterior.recebido} rotulo={rotuloAnterior} /></p>
+              <p><Comparacao fmt={fmt} actual={resumo.periodo.recebido} anterior={resumo.anterior.recebido} rotulo={rotuloAnterior} /></p>
               {periodo.mes && <p>No ano {periodo.ano}: <b>{fmt(resumo.total_ano.recebido)}</b></p>}
             </>}
           </Cartao>
           <Cartao titulo="Facturado" icon="receipt_long" cor="text-blue-700" valor={resumo ? fmt(resumo.periodo.facturado) : '…'}>
             {resumo && <>
-              <p><Comparacao actual={resumo.periodo.facturado} anterior={resumo.anterior.facturado} rotulo={rotuloAnterior} /></p>
+              <p><Comparacao fmt={fmt} actual={resumo.periodo.facturado} anterior={resumo.anterior.facturado} rotulo={rotuloAnterior} /></p>
               {periodo.mes && <p>No ano {periodo.ano}: <b>{fmt(resumo.total_ano.facturado)}</b></p>}
+            </>}
+          </Cartao>
+          <Cartao titulo={`Resultado (${periodo.mes ? 'mês' : 'ano'})`} icon="account_balance" cor={resumo && resumo.periodo.resultado < 0 ? 'text-red-700' : 'text-emerald-700'} valor={resumo ? fmt(resumo.periodo.resultado) : '…'}>
+            {resumo && <>
+              <p>Recebido {fmt(resumo.periodo.recebido)} − despesas {fmt(resumo.periodo.despesas)} − salários {fmt(resumo.periodo.salarios)}</p>
+              {resumo.anterior.resultado > 0 && <p><Comparacao fmt={fmt} actual={resumo.periodo.resultado} anterior={resumo.anterior.resultado} rotulo={rotuloAnterior} /></p>}
+              {periodo.mes && <p>No ano {periodo.ano}: <b>{fmt(resumo.total_ano.resultado)}</b></p>}
             </>}
           </Cartao>
           <Cartao titulo="Dívida em aberto" icon="money_off" cor="text-red-600" valor={resumo ? fmt(resumo.divida.total) : '…'}>

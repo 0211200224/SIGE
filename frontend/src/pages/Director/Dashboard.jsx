@@ -6,8 +6,8 @@ import { api } from '../../services/api'
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-import Resultado from '../Financeiro/Despesas/Resultado'
 const fmtNum = (v) => Number(v || 0).toLocaleString('pt-MZ')
+const OCULTO = '••••••'
 const fmtMT  = (v) => Number(v || 0).toLocaleString('pt-MZ', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
 const MESES_CURTOS = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez']
 
@@ -82,18 +82,18 @@ const rotuloFatia = ({ cx, cy, midAngle, innerRadius, outerRadius, percent }) =>
   )
 }
 
-function TooltipPizza({ active, payload }) {
+function TooltipPizza({ active, payload, ver }) {
   if (!active || !payload?.length) return null
   const d = payload[0].payload
   return (
     <div className="bg-white border border-outline-variant rounded-lg shadow-lg px-3 py-2 text-xs">
       <p className="font-semibold text-on-surface">{d.nome}</p>
-      <p className="tabular-nums">{fmtMT(d.valor)} MT</p>
+      <p className="tabular-nums">{ver ? `${fmtMT(d.valor)} MT` : OCULTO}</p>
     </div>
   )
 }
 
-function PizzaFinanceira({ pago, vencida, pendente }) {
+function PizzaFinanceira({ pago, vencida, pendente, ver }) {
   const fatias = [
     { nome: 'Pago', valor: pago, cor: COR.pago.forte, desc: 'Já recebido' },
     { nome: 'Dívida vencida', valor: vencida, cor: COR.divida.forte, desc: 'Prazo já passou' },
@@ -121,7 +121,7 @@ function PizzaFinanceira({ pago, vencida, pendente }) {
               labelLine={false} label={rotuloFatia} isAnimationActive>
               {fatias.filter(f => f.valor > 0).map(f => <Cell key={f.nome} fill={f.cor} />)}
             </Pie>
-            <Tooltip content={<TooltipPizza />} />
+            <Tooltip content={<TooltipPizza ver={ver} />} />
           </PieChart>
         </ResponsiveContainer>
       </div>
@@ -135,7 +135,7 @@ function PizzaFinanceira({ pago, vencida, pendente }) {
               <p className="text-[10px] text-on-surface-variant truncate">{f.desc}</p>
             </div>
             <div className="text-right min-w-0 flex-shrink">
-              <p className="text-xs sm:text-sm font-bold text-on-surface tabular-nums break-words">{fmtMT(f.valor)} MT</p>
+              <p className="text-xs sm:text-sm font-bold text-on-surface tabular-nums break-words">{ver ? `${fmtMT(f.valor)} MT` : OCULTO}</p>
               <p className="text-[10px] text-on-surface-variant tabular-nums">{total > 0 ? Math.round((f.valor * 100) / total) : 0}%</p>
             </div>
           </div>
@@ -207,6 +207,7 @@ function SectionTitle({ icon, label, iconColor, action }) {
 // ─── Dashboard principal ──────────────────────────────────────────────────────
 export default function DashboardExecutivo() {
   const resumoPeriodo = useResumoPeriodo()
+  const [ver, setVer] = useState(false) // valores em dinheiro escondidos até carregar no olho
   const { user, escola } = useAuth()
   const [data, setData]     = useState(null)
   const [loading, setLoading] = useState(true)
@@ -313,15 +314,7 @@ export default function DashboardExecutivo() {
       </div>
 
       {/* ── FINANÇAS DO PERÍODO ─────────────────────────────────── */}
-      <ResumoPeriodo {...resumoPeriodo} />
-
-      {/* ── RESULTADO: recebido − despesas − salários ───────────── */}
-      <div>
-        <div className="flex justify-end mb-1">
-          <Link to="/financeiro/despesas" className="text-xs text-primary hover:underline">Ver despesas</Link>
-        </div>
-        <Resultado ano={new Date().getFullYear()} mes={new Date().getMonth() + 1} />
-      </div>
+      <ResumoPeriodo {...resumoPeriodo} privado ver={ver} setVer={setVer} />
 
       {/* ── KPIs ────────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 gap-4">
@@ -370,7 +363,7 @@ export default function DashboardExecutivo() {
             }
           />
           <p className="text-xs text-on-surface-variant -mt-2 mb-2">Facturado de {nomePeriodo(resumoPeriodo.periodo.ano, resumoPeriodo.periodo.mes)}</p>
-          <PizzaFinanceira pago={pago} vencida={doPeriodo?.facturado_vencido || 0} pendente={doPeriodo?.facturado_por_vencer || 0} />
+          <PizzaFinanceira ver={ver} pago={pago} vencida={doPeriodo?.facturado_vencido || 0} pendente={doPeriodo?.facturado_por_vencer || 0} />
           {total > 0 && (
             <div className="mt-4 pt-3 border-t border-outline-variant flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
               <span className="text-on-surface-variant">{fmtNum(fi.inadimplentes)} aluno(s) com dívida no total</span>
@@ -421,7 +414,7 @@ export default function DashboardExecutivo() {
                 <span className="text-sm text-on-surface-variant group-hover:text-on-surface transition-colors">Folha de Pagamento</span>
                 {rh.ultima_folha && (
                   <p className="text-[11px] text-on-surface-variant">
-                    Última: {MESES_CURTOS[rh.ultima_folha.mes - 1]} {rh.ultima_folha.ano} · <b className="text-on-surface tabular-nums">{fmtMT(rh.ultima_folha.total_liquido)} MT</b> · {rh.ultima_folha.estado}
+                    Última: {MESES_CURTOS[rh.ultima_folha.mes - 1]} {rh.ultima_folha.ano} · <b className="text-on-surface tabular-nums">{ver ? `${fmtMT(rh.ultima_folha.total_liquido)} MT` : OCULTO}</b> · {rh.ultima_folha.estado}
                   </p>
                 )}
               </div>

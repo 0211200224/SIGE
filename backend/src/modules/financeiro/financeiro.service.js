@@ -119,7 +119,7 @@ const resumoPeriodo = async (tenantId, { ano, mes } = {}) => {
   const anterior = m ? (m === 1 ? chave(a - 1, 12) : chave(a, m - 1)) : chave(a - 1, null)
 
   const totais = async (periodo) => {
-    const [rec, fac] = await Promise.all([
+    const [rec, fac, desp, sal] = await Promise.all([
       db.query(
         `SELECT COALESCE(SUM(valor),0) AS total, COUNT(*) AS n FROM pagamentos
          WHERE escola_id = ? AND estado IN ('confirmado','aprovado') AND anulado = 0
@@ -133,9 +133,19 @@ const resumoPeriodo = async (tenantId, { ano, mes } = {}) => {
          FROM cobrancas c
          WHERE c.escola_id = ? AND c.status NOT IN ('cancelado','isento') AND ${REF_COBRANCA} LIKE ?`,
         [tenantId, `${periodo}%`]),
+      db.query(
+        `SELECT COALESCE(SUM(valor),0) AS total FROM despesas
+         WHERE escola_id = ? AND anulado = 0 AND to_char(data_despesa, 'YYYY-MM') LIKE ?`,
+        [tenantId, `${periodo}%`]),
+      db.query(
+        `SELECT COALESCE(SUM(COALESCE(total_bruto,0) + COALESCE(total_inss_entidade,0)),0) AS total FROM folha_pagamento
+         WHERE escola_id = ? AND estado IN ('processado','pago') AND (ano::text || '-' || lpad(mes::text, 2, '0')) LIKE ?`,
+        [tenantId, `${periodo}%`]),
     ])
     const f = fac.rows[0]
+    const despesas = Number(desp.rows[0].total), salarios = Number(sal.rows[0].total)
     return {
+      despesas, salarios, resultado: Math.round((Number(rec.rows[0].total) - despesas - salarios) * 100) / 100,
       recebido: Number(rec.rows[0].total), num_pagamentos: Number(rec.rows[0].n),
       facturado: Number(f.total), facturado_pago: Number(f.pago),
       facturado_vencido: Number(f.vencido), facturado_por_vencer: Number(f.por_vencer),
